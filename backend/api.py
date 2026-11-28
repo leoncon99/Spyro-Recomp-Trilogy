@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from . import builder, controls, discs, settings, tools, updater
-from .catalog import GAMES, GAMES_BY_ID, KIT_STAMP
+from .catalog import EDITIONS as GAMES, EDITIONS_BY_ID as GAMES_BY_ID, GAME_IDS, KIT_STAMP
 
 VERSION = "0.6.2"
 
@@ -33,7 +33,8 @@ class Api:
             ok = bool(info) and exe.exists()
             disc = settings.disc_path(g) if ok else None
             games.append({
-                "id": g.id, "number": g.number, "title": g.title, "subtitle": g.subtitle, "year": g.year,
+                "id": g.id, "game": g.game, "region": g.region,
+                "number": g.number, "title": g.title, "subtitle": g.subtitle, "year": g.year,
                 "installed": ok,
                 "info": info or None,
                 "disc_missing": bool(ok and disc and not Path(disc).exists()),
@@ -42,7 +43,9 @@ class Api:
             })
         return {
             "version": VERSION,
-            "games": games,
+            "games": games,                     # one entry per edition (PAL / NTSC)
+            "game_ids": list(GAME_IDS),
+            "edition_pref": self.get_prefs().get("edition") or {},
             "build": self._runner.snapshot(),
             "data_dir": str(tools.data_dir()),
             "free_gb": round(tools.disk_free_gb(tools.data_dir()), 1),
@@ -68,6 +71,14 @@ class Api:
     def update_apply(self) -> bool:
         """Swap in the downloaded version and restart (closes this window)."""
         return self._updater.apply_and_exit(self._window)
+
+    def set_edition(self, game: str, edition_id: str) -> dict:
+        """Remember which edition the library card of a game shows."""
+        if edition_id not in GAMES_BY_ID or GAMES_BY_ID[edition_id].game != game:
+            return self.get_prefs().get("edition") or {}
+        sel = dict(self.get_prefs().get("edition") or {})
+        sel[game] = edition_id
+        return self.set_pref("edition", sel)["edition"]
 
     def get_prefs(self) -> dict:
         import json

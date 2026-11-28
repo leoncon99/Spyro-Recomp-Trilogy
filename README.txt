@@ -9,11 +9,19 @@ Supported (PAL/Europe):
   - Spyro 2: Gateway to Glimmer   (SCES-02104, with .sbi file)
   - Spyro: Year of the Dragon     (SCES-02835, with .sbi file)
 
+Supported (NTSC-U/USA):
+  - Spyro the Dragon              (SCUS-94228)
+  - Spyro 2: Ripto's Rage!        (SCUS-94425)
+  - Spyro: Year of the Dragon     (SCUS-94467, v1.0 or v1.1 / Greatest Hits)
+
+PAL and NTSC versions of a game can be installed side by side, each with its
+own saves and settings. The library card then lets you switch between them.
+
 How it works
 ------------
 1. Create images of your discs in .cue + .bin format (e.g. with DuckStation,
-   ImgBurn or a Redump tool). For Spyro 2 and 3 you also need the matching
-   .sbi file (copy protection data) with the same name next to the .cue.
+   ImgBurn or a Redump tool). For the PAL versions of Spyro 2 and 3 you also
+   need the matching .sbi file (copy protection data) with the same name next to the .cue.
 2. Run "Spyro Recomp Trilogy.exe" and choose "Start setup".
    If Windows shows "Windows protected your PC": click "More info" and then
    "Run anyway". The app is not code-signed, so Windows doesn't know it yet.

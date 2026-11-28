@@ -11,7 +11,7 @@ from typing import Any
 
 import tomlkit
 
-from .catalog import Game
+from .catalog import Edition as Game
 
 # id -> (section, key, kind, choices/(min,max), default, label, group, help)
 # kind: choice (value stored as given), bool, int

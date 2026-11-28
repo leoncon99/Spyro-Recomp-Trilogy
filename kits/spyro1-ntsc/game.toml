@@ -1,0 +1,54 @@
+# Autofilled by tools/new_project_layout/probe_disc.py from your legal dump.
+# Review before shipping. Runtime quirks / overlay seeds still need hand work.
+
+[game]
+name = "Spyro the Dragon"
+id = "SCUS-94228"
+players = 1
+exe = "disc/SCUS_942.28"
+disc = "@DISC@"
+load_address = "0x80010000"
+entry_pc = "0x8005B8E0"
+text_size = "0x00065800"
+stack_base = "0x801FFFF0"
+
+# Digests are for data Track 01 (first BINARY FILE / TRACK 01).
+[prepare_disc]
+out_dir = "disc"
+bin_name = "Spyro the Dragon.bin"
+cue_name = "Spyro the Dragon.cue"
+boot_exe = "SCUS_942.28"
+known_sizes = [661547040]
+known_md5 = [
+  "387185f71cd0043fd75a19521dc75104",
+]
+known_sha1 = [
+  "cf3ce6bedeb89dfbc40990336180f3b9b0f40d9f",
+]
+known_crc32 = [
+  "d5e11056",
+]
+
+[recompiler]
+seeds = "seeds/ghidra_funcs.txt"
+out_dir = "generated"
+strict = true
+
+[runtime]
+window_title = "Spyro the Dragon"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+
+[controller]
+default_mode = "digital"
+
+# Online mount gate: digests + track count + optional TOC fingerprint
+# (see docs/NETPLAY.md).
+[netplay]
+require_cue = true
+required_tracks = 1
+required_disc_fp = "25901429719bb622fbbe669ebe77df4e5de4fdaf2de86814fffa98d03442e0e2"

@@ -8,7 +8,7 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Callable, Optional
 
-from .catalog import GAMES, Game, DiscVersion
+from .catalog import EDITIONS, EDITIONS_BY_ID, DiscVersion
 
 SECTOR = 2352
 
@@ -17,11 +17,13 @@ SECTOR = 2352
 class DiscCheck:
     path: str                     # the .cue the player chose
     ok: bool
-    game_id: Optional[str] = None
+    game_id: Optional[str] = None   # edition id ("spyro1", "spyro1-ntsc")
+    game: Optional[str] = None      # base game ("spyro1")
     title: Optional[str] = None
     region: Optional[str] = None
     serial: Optional[str] = None
     sbi: str = "none"             # none | ok | missing | invalid
+    kit: str = ""                 # kit for the exact pressing (set by verify)
     message: str = ""             # English, for logs
     code: str = ""                # translated by the UI (ui/i18n.js: msg.<code>)
     args: dict = None             # values for the message
@@ -111,10 +113,10 @@ def identify(cue_path: str) -> DiscCheck:
     if not bins[0].exists():
         return DiscCheck(cue_path, False).fail("disc.bin_missing", f"The .bin file is missing: {bins[0].name}", name=bins[0].name)
     serial = boot_serial(bins[0])
-    for g in GAMES:
-        for v in g.versions:
+    for e in EDITIONS:
+        for v in e.versions:
             if v.serial == serial:
-                chk = DiscCheck(cue_path, True, g.id, g.title, v.region, v.serial)
+                chk = DiscCheck(cue_path, True, e.id, e.game, e.title, v.region, v.serial)
                 if v.needs_sbi:
                     chk.sbi = sbi_status(cue)
                 return chk
@@ -128,11 +130,13 @@ def verify(chk: DiscCheck, progress: Callable[[float], None] | None = None) -> D
     """Full check: size + SHA-1 of the data track against the known pressing."""
     if not chk.ok or not chk.game_id:
         return chk
-    game: Game = next(g for g in GAMES if g.id == chk.game_id)
-    version: DiscVersion = next(v for v in game.versions if v.serial == chk.serial)
+    edition = EDITIONS_BY_ID[chk.game_id]
     bin_path = parse_cue(Path(chk.path))[0]
     size = bin_path.stat().st_size
-    if size != version.bin_size:
+    # Several pressings can share a serial (Spyro 3 NTSC v1.0 / v1.1): the size picks one.
+    version: Optional[DiscVersion] = next(
+        (v for v in edition.versions if v.serial == chk.serial and v.bin_size == size), None)
+    if version is None:
         return chk.fail("disc.size", "The image size differs from the known version (damaged or different dump).")
     h = hashlib.sha1()
     done = 0
@@ -150,6 +154,7 @@ def verify(chk: DiscCheck, progress: Callable[[float], None] | None = None) -> D
     if version.needs_sbi and chk.sbi != "ok":
         return chk.fail("disc.sbi", "The .sbi file (copy-protection data) is missing or invalid. It must sit "
                         "next to the .cue with the same name.")
+    chk.kit = version.kit or edition.kit
     chk.message, chk.code = "Image verified", "disc.verified"
     return chk
 

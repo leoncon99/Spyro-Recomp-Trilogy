@@ -111,6 +111,25 @@ main { flex: 1; min-height: 0; display: flex; }
 .world h2 { margin: 0; font: 700 clamp(22px, 2.4vw, 34px)/1.05 var(--display); text-wrap: balance; }
 .world .meta { margin: 6px 0 16px; color: rgba(244,239,255,.8); font-size: 15px; }
 .world .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+/* regional edition: small tag, or a switch when several are installed */
+.region {
+  display: inline-block; vertical-align: middle; padding: 3px 8px 2px; border-radius: 999px;
+  font: 600 12px/1 var(--display); letter-spacing: .02em;
+  color: var(--text); background: rgba(244,239,255,.14); border: 1px solid rgba(244,239,255,.22);
+}
+.world .editions:not(:empty) { margin: -6px 0 14px; }
+.world .editions .region { font-size: 13px; }
+.edswitch {
+  display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px;
+  background: rgba(16,8,36,.45); border: 1px solid rgba(244,239,255,.18);
+}
+.edswitch button {
+  border: 0; cursor: pointer; padding: 6px 14px 5px; border-radius: 999px;
+  font: 600 14px/1 var(--display); color: rgba(244,239,255,.75); background: transparent;
+}
+.edswitch button:hover { color: var(--text); }
+.edswitch button.is-on { background: var(--g2); color: #1b1036; }
+.edswitch button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 .world .status { font-size: 14px; color: rgba(244,239,255,.8); }
 .world .status.warn { color: #ffd27a; }
 .world .btn-text.update { color: #ffd27a; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }

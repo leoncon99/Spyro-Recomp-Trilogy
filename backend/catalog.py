@@ -6,16 +6,23 @@ from dataclasses import dataclass, field
 
 @dataclass(frozen=True)
 class DiscVersion:
-    region: str          # "PAL"
+    region: str          # "PAL" | "NTSC-U"
     serial: str          # "SCES-02104"
     bin_size: int
     bin_sha1: str
     needs_sbi: bool      # LibCrypt-protected pressing
+    kit: str = ""        # kit folder for this pressing ("" = the edition's kit)
 
 
 @dataclass(frozen=True)
-class Game:
-    id: str              # "spyro1"
+class Edition:
+    """One regional version of a game. Built, installed, configured and saved
+    on its own (own folder, own memory cards); the library shows the editions
+    of a game on one card. PAL editions keep the plain game id ("spyro1"), so
+    installs from before NTSC support stay valid."""
+    id: str              # "spyro1" | "spyro1-ntsc"
+    game: str            # base game id: "spyro1"
+    region: str          # "PAL" | "NTSC"
     number: int
     title: str
     subtitle: str
@@ -25,19 +32,40 @@ class Game:
     versions: tuple = field(default_factory=tuple)
 
 
-GAMES: tuple[Game, ...] = (
-    Game("spyro1", 1, "Spyro the Dragon", "Das erste Abenteuer", 1998, "Spyro1", "spyro1",
-         (DiscVersion("PAL", "SCES-01438", 732391632,
-                      "52bba2f6a7eec6ac7dc4d08de13a01b0bbce30b6", False),)),
-    Game("spyro2", 2, "Spyro 2: Gateway to Glimmer", "Ripto greift an", 1999, "Spyro2", "spyro2",
-         (DiscVersion("PAL", "SCES-02104", 747300960,
-                      "c394b2d061b7ea6f693275f92a622191db57c7e5", True),)),
-    Game("spyro3", 3, "Spyro: Year of the Dragon", "Die gestohlenen Dracheneier", 2000, "Spyro3", "spyro3",
-         (DiscVersion("PAL", "SCES-02835", 747418560,
-                      "f1b46e4025b55d7a9791fd5a5fc5eadb167d723c", True),)),
+# Base games, in library order.
+GAME_IDS = ("spyro1", "spyro2", "spyro3")
+
+EDITIONS: tuple[Edition, ...] = (
+    Edition("spyro1", "spyro1", "PAL", 1, "Spyro the Dragon", "The first adventure", 1998, "Spyro1", "spyro1",
+            (DiscVersion("PAL", "SCES-01438", 732391632,
+                         "52bba2f6a7eec6ac7dc4d08de13a01b0bbce30b6", False),)),
+    Edition("spyro1-ntsc", "spyro1", "NTSC", 1, "Spyro the Dragon", "The first adventure", 1998,
+            "Spyro1NTSC", "spyro1-ntsc",
+            (DiscVersion("NTSC-U", "SCUS-94228", 661547040,
+                         "cf3ce6bedeb89dfbc40990336180f3b9b0f40d9f", False),)),
+    Edition("spyro2", "spyro2", "PAL", 2, "Spyro 2: Gateway to Glimmer", "Ripto attacks", 1999, "Spyro2", "spyro2",
+            (DiscVersion("PAL", "SCES-02104", 747300960,
+                         "c394b2d061b7ea6f693275f92a622191db57c7e5", True),)),
+    Edition("spyro2-ntsc", "spyro2", "NTSC", 2, "Spyro 2: Ripto's Rage!", "Ripto attacks", 1999,
+            "Spyro2NTSC", "spyro2-ntsc",
+            (DiscVersion("NTSC-U", "SCUS-94425", 565371408,
+                         "b3a28f8c5ec02dfbd1f9bd47adbe1d75186a5d3f", False),)),
+    Edition("spyro3", "spyro3", "PAL", 3, "Spyro: Year of the Dragon", "The stolen dragon eggs", 2000,
+            "Spyro3", "spyro3",
+            (DiscVersion("PAL", "SCES-02835", 747418560,
+                         "f1b46e4025b55d7a9791fd5a5fc5eadb167d723c", True),)),
+    # Two NTSC pressings with the same serial: v1.1 (Greatest Hits /
+    # Collector's Edition) and the original v1.0. Either one builds the same
+    # edition; which one it was is only recorded, never shown.
+    Edition("spyro3-ntsc", "spyro3", "NTSC", 3, "Spyro: Year of the Dragon", "The stolen dragon eggs", 2000,
+            "Spyro3NTSC", "spyro3-ntsc",
+            (DiscVersion("NTSC-U", "SCUS-94467", 664806912,
+                         "81eae747fbd9b2ff75ae5b3e24287bb25fcb516a", False),
+             DiscVersion("NTSC-U", "SCUS-94467", 597250416,
+                         "9df489e2420988494691c9193fe74dec4b1dbfcd", False, kit="spyro3-ntsc-v10"))),
 )
 
-GAMES_BY_ID = {g.id: g for g in GAMES}
+EDITIONS_BY_ID = {e.id: e for e in EDITIONS}
 
 # Framework sources, pinned. Downloaded once as GitHub source archives into
 # the data folder; nothing of the games is ever downloaded.

@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .catalog import Game
+from .catalog import Edition as Game
 
 BUTTONS = ["up", "down", "left", "right", "cross", "circle", "square", "triangle",
            "l1", "r1", "l2", "r2", "start", "select", "l3", "r3"]

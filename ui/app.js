@@ -36,6 +36,27 @@ function jobLine(j) {
   return detail && detail !== stage ? `${stage} – ${detail}` : stage;
 }
 
+/* ------------------------------------------------------------------ editions
+ * S.state.games has one entry per edition (PAL / NTSC) of each game. The
+ * library shows one card per game; the card shows one edition. */
+const edById = (id) => S.state.games.find((x) => x.id === id);
+const editionsOf = (game) => S.state.games.filter((x) => x.game === game);
+function cardEdition(game) {
+  const eds = editionsOf(game);
+  const inst = eds.filter((e) => e.installed);
+  const pref = eds.find((e) => e.id === (S.state.edition_pref || {})[game]);
+  if (pref && pref.installed) return pref;
+  return inst[0] || eds.find((e) => e.region === "PAL") || eds[0];
+}
+const cardEditions = () => S.state.game_ids.map(cardEdition);
+const regionTag = (e) => `<span class="region">${esc(e.region)}</span>`;
+/* Short name for a game whose editions have different titles ("Spyro 2"). */
+function gameName(game) {
+  const eds = editionsOf(game);
+  const pal = eds.find((e) => e.region === "PAL") || eds[0];
+  return eds.every((e) => e.title === pal.title) ? pal.title : pal.title.split(":")[0];
+}
+
 const S = {
   state: null,
   view: "library",
@@ -103,8 +124,8 @@ function show(view) {
 /* ------------------------------------------------------------------ library */
 function renderLibrary() {
   const box = $("#worlds");
-  const games = S.state.games;
-  if (!games.some((g) => g.installed)) {
+  const games = cardEditions();
+  if (!S.state.games.some((g) => g.installed)) {
     box.innerHTML = "";
     box.append(h(`
       <div class="empty">
@@ -127,12 +148,13 @@ function renderLibrary() {
   box.innerHTML = "";
   games.forEach((g, i) => {
     const el = h(`
-      <article class="world" data-game="${g.id}" tabindex="0" aria-label="${esc(g.title)}">
-        ${g.id === "spyro3" ? '<span class="moon" aria-hidden="true"></span>' : ""}
+      <article class="world" data-game="${g.game}" tabindex="0" aria-label="${esc(g.title)}">
+        ${g.game === "spyro3" ? '<span class="moon" aria-hidden="true"></span>' : ""}
         <span class="numeral" aria-hidden="true">${g.number}</span>
         <div class="gem">${gem("")}</div>
         <h2>${esc(g.title)}</h2>
-        <p class="meta">${esc(tt("game." + g.id + ".sub", {}, g.subtitle))}, ${g.year}</p>
+        <p class="meta">${esc(tt("game." + g.game + ".sub", {}, g.subtitle))}, ${g.year}</p>
+        <div class="editions"></div>
         <div class="row"></div>
       </article>`);
     el.addEventListener("mouseenter", () => setActive(i));
@@ -146,11 +168,29 @@ function renderLibrary() {
 
 function updateLibraryStatus() {
   $$(".world").forEach((el) => {
-    const g = S.state.games.find((x) => x.id === el.dataset.game);
+    const g = cardEdition(el.dataset.game);
+    const inst = editionsOf(g.game).filter((e) => e.installed);
     const row = $(".row", el);
-    const key = JSON.stringify([g.installed, g.running, g.disc_missing, g.outdated, S.state.build.running, LANG]);
+    const key = JSON.stringify([g.id, inst.map((e) => e.id), g.installed, g.running, g.disc_missing, g.outdated,
+      S.state.build.running, LANG]);
     if (row.dataset.key === key) return;
     row.dataset.key = key;
+    $("h2", el).textContent = g.title;
+    el.setAttribute("aria-label", g.title);
+    /* Edition switch, only when more than one edition is installed. */
+    const eds = $(".editions", el);
+    eds.innerHTML = "";
+    if (inst.length > 1) {
+      const sw = h(`<div class="edswitch" role="group" aria-label="${esc(t("lib.edition"))}"></div>`);
+      for (const e of inst) {
+        const b = h(`<button class="${e.id === g.id ? "is-on" : ""}" aria-pressed="${e.id === g.id}">${esc(e.region)}</button>`);
+        b.onclick = (ev) => { ev.stopPropagation(); chooseEdition(g.game, e.id); };
+        sw.append(b);
+      }
+      eds.append(sw);
+    } else if (g.installed) {
+      eds.append(h(regionTag(g)));
+    }
     row.innerHTML = "";
     if (!g.installed) {
       const b = h(`<button class="btn btn-ghost">${esc(t("lib.setup"))}</button>`);
@@ -173,6 +213,11 @@ function updateLibraryStatus() {
       row.append(up);
     }
   });
+}
+
+async function chooseEdition(game, id) {
+  S.state.edition_pref = await api.set_edition(game, id);
+  updateLibraryStatus();
 }
 
 function setActive(i) {
@@ -218,7 +263,15 @@ function renderSetup() {
 function renderSlots() {
   const box = $("#slots");
   box.innerHTML = "";
-  for (const g of S.state.games) {
+  /* One slot per edition that is installed or picked; a game with neither
+   * gets one empty slot. */
+  const slots = [];
+  for (const game of S.state.game_ids) {
+    const eds = editionsOf(game).filter((e) => e.installed || S.picks[e.id]);
+    if (eds.length) slots.push(...eds);
+    else slots.push({ id: "empty-" + game, game, title: gameName(game), placeholder: true });
+  }
+  for (const g of slots) {
     const pick = S.picks[g.id];
     let check = "", ready = false;
     if (pick) {
@@ -234,9 +287,9 @@ function renderSlots() {
     if (!ready) S.include[g.id] = false;
     else if (S.include[g.id] === undefined) S.include[g.id] = !g.installed;
     const el = h(`
-      <div class="slot ${ready ? (S.include[g.id] ? "is-ready" : "") : "is-empty"}" data-game="${g.id}">
+      <div class="slot ${ready ? (S.include[g.id] ? "is-ready" : "") : "is-empty"}" data-game="${g.game}">
         ${gem()}
-        <h3>${esc(g.title)}</h3>
+        <h3>${esc(g.title)} ${g.placeholder ? "" : regionTag(g)}</h3>
         <p class="file">${pick ? fileLabel(pick.path) : ""}</p>
         ${check}
         <label class="include"><input type="checkbox" ${S.include[g.id] ? "checked" : ""} ${ready ? "" : "disabled"}>
@@ -245,7 +298,7 @@ function renderSlots() {
     $("input", el).onchange = (e) => { S.include[g.id] = e.target.checked; renderSlots(); };
     box.append(el);
   }
-  const n = Object.values(S.include).filter(Boolean).length;
+  const n = Object.entries(S.include).filter(([id, on]) => on && S.picks[id]).length;
   const btn = $("#btn-build");
   btn.disabled = n === 0 || S.state.build.running;
   btn.textContent = t(n > 1 ? "setup.build_n" : n === 1 ? "setup.build_1" : "setup.build_0", { n });
@@ -284,13 +337,13 @@ function renderJobs() {
   $("#tools-progress").hidden = b.tools.progress >= 1;
   const box = $("#jobs");
   for (const j of b.jobs) {
-    const g = S.state.games.find((x) => x.id === j.game_id);
-    let el = $(`.job[data-game="${j.game_id}"]`, box);
+    const g = edById(j.game_id);
+    let el = $(`.job[data-edition="${j.game_id}"]`, box);
     if (!el) {
       el = h(`
-        <div class="job" data-game="${j.game_id}">
+        <div class="job" data-game="${g.game}" data-edition="${j.game_id}">
           ${gem()}
-          <h3>${esc(g.title)}</h3><span class="pct"></span>
+          <h3>${esc(g.title)} ${regionTag(g)}</h3><span class="pct"></span>
           <div class="bar"><i></i></div>
           <p class="detail small"></p>
           <details><summary>${esc(t("build.log"))}</summary><pre></pre></details>
@@ -323,11 +376,11 @@ function finishBuildTexts() {
   const box = $("#done-list");
   box.innerHTML = "";
   for (const j of jobs) {
-    const g = S.state.games.find((x) => x.id === j.game_id);
+    const g = edById(j.game_id);
     box.append(h(`
-      <div class="done-item job" data-game="${j.game_id}" style="display:flex">
+      <div class="done-item job" data-game="${g.game}" style="display:flex">
         ${gem()}
-        <div><p><strong>${esc(g.title)}</strong></p>
+        <div><p><strong>${esc(g.title)}</strong> ${regionTag(g)}</p>
         ${j.status === "done" ? `<p class="small">${esc(t("done.ok"))}</p>`
           : `<p class="err">${esc(j.error ? msgText(j.error, j.error_args) : t(j.status === "cancelled" ? "done.cancelled" : "done.skipped"))}</p>`}</div>
       </div>`));
@@ -338,8 +391,8 @@ function finishBuildTexts() {
 async function openSheet(id) {
   const g = S.state.games.find((x) => x.id === id);
   S.sheetGame = id;
-  $("#sheet .sheet-body").dataset.game = id;
-  $("#sheet-title").textContent = g.title;
+  $("#sheet .sheet-body").dataset.game = g.game;
+  $("#sheet-title").textContent = `${g.title} (${g.region})`;
   $("#sheet-sub").textContent = g.info ? t("sheet.sub", g.info) : "";
   S.tab = S.tab || "game";
   await showTab(S.tab);
@@ -586,7 +639,7 @@ function wireStatic() {
 }
 
 function activeAction(what) {
-  const g = S.state.games[S.active];
+  const g = cardEditions()[S.active];
   if (!g || !g.installed) return;
   if (what === "play" && !g.running) launch(g.id);
   if (what === "settings") openSheet(g.id);

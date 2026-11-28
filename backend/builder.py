@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from . import discs, tools
-from .catalog import GAMES_BY_ID, KIT_STAMP, Game
+from .catalog import EDITIONS, EDITIONS_BY_ID, KIT_STAMP, Edition as Game
 
 NINJA_RE = re.compile(r"^\[(\d+)/(\d+)\]")
 
@@ -140,12 +140,12 @@ class BuildRunner:
             }
 
     def start(self, selections: dict[str, str]) -> bool:
-        """selections: game_id -> path of the player's .cue"""
+        """selections: edition id -> path of the player's .cue"""
         if self.running:
             return False
         self._cancel = False
         self.jobs = {g: JobState(g) for g in selections}
-        self.order = [g for g in ("spyro1", "spyro2", "spyro3") if g in selections]
+        self.order = [e.id for e in EDITIONS if e.id in selections]
         self.running = True
         threading.Thread(target=self._run, args=(dict(selections),), daemon=True).start()
         return True
@@ -185,7 +185,7 @@ class BuildRunner:
             with self._lock:
                 job.log_tail.append(line[:300])
                 del job.log_tail[:-60]
-            log = game_root(GAMES_BY_ID[job.game_id]) / "build.log"
+            log = game_root(EDITIONS_BY_ID[job.game_id]) / "build.log"
             with open(log, "a", encoding="utf-8", errors="replace") as f:
                 f.write(line + "\n")
 
@@ -205,7 +205,7 @@ class BuildRunner:
                 continue
             job.status = "running"
             try:
-                self._build_one(GAMES_BY_ID[gid], selections[gid], job)
+                self._build_one(EDITIONS_BY_ID[gid], selections[gid], job)
                 job.status, job.progress, job.detail = "done", 1.0, ""
             except _Cancelled:
                 job.status = "cancelled"
@@ -289,7 +289,7 @@ class BuildRunner:
                     except OSError:
                         pass
             shutil.rmtree(proj, onerror=_force_remove)
-        shutil.copytree(tools.app_dir() / "kits" / game.kit, proj)
+        shutil.copytree(tools.app_dir() / "kits" / (chk.kit or game.kit), proj)
         fw = tools.framework_dir()
         tools.link_dir(fw / "psxrecomp", proj / "psxrecomp")
         tools.link_dir(fw / "recomp-ui", proj / "recomp-ui")
@@ -328,7 +328,7 @@ class BuildRunner:
         from . import settings as st
         st.ensure_defaults(game, cue)
         data = load_installed()
-        data[game.id] = {"cue": cue, "serial": chk.serial, "region": chk.region,
+        data[game.id] = {"cue": cue, "serial": chk.serial, "region": chk.region, "pressing": chk.kit,
                          "built": time.strftime("%Y-%m-%d %H:%M"), "framework": tools.FRAMEWORK_STAMP,
                          "kit": KIT_STAMP}
         save_installed(data)

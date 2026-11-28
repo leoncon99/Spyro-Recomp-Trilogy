@@ -1,10 +1,10 @@
 # Spyro Recomp Trilogy
 
-Native PC ports of the three PlayStation Spyro games (PAL/Europe) – **no
-emulation**, built from **your own** discs.
+Native PC ports of the three PlayStation Spyro games (PAL/Europe and
+NTSC-U/USA) – **no emulation**, built from **your own** discs.
 
 Spyro Recomp Trilogy is a Windows app that turns disc images of Spyro the Dragon,
-Spyro 2: Gateway to Glimmer and Spyro: Year of the Dragon into native PC games
+Spyro 2: Gateway to Glimmer / Ripto's Rage! and Spyro: Year of the Dragon into native PC games
 through static recompilation ([PSXRecomp](https://github.com/mstan/psxrecomp)),
 and launches them. This repository contains **no game data, no game code and
 no prebuilt games** – everything is created on your PC from your images.
@@ -17,7 +17,8 @@ no prebuilt games** – everything is created on your PC from your images.
   verifies them (serial, size, SHA-1, LibCrypt `.sbi`) and builds the games
   you choose.
 - **Library:** launch and configure all three games – with mouse, keyboard or
-  controller.
+  controller. PAL and NTSC versions can be installed side by side and switched
+  on the game's card, each with its own saves and settings.
 - **Per-game settings:** fullscreen, VSync, internal resolution (up to 8×),
   antialiasing, texture filtering, wobble fix (PGXP), CRT filter, volume, and
   keyboard and controller bindings.
@@ -36,14 +37,17 @@ no prebuilt games** – everything is created on your PC from your images.
 
 ## Supported discs
 
-| Game | Serial | Note |
-|---|---|---|
-| Spyro the Dragon | SCES-01438 | |
-| Spyro 2: Gateway to Glimmer | SCES-02104 | `.sbi` required |
-| Spyro: Year of the Dragon | SCES-02835 | `.sbi` required |
+| Game | Region | Serial | Note |
+|---|---|---|---|
+| Spyro the Dragon | PAL | SCES-01438 | |
+| Spyro 2: Gateway to Glimmer | PAL | SCES-02104 | `.sbi` required |
+| Spyro: Year of the Dragon | PAL | SCES-02835 | `.sbi` required |
+| Spyro the Dragon | NTSC-U | SCUS-94228 | |
+| Spyro 2: Ripto's Rage! | NTSC-U | SCUS-94425 | |
+| Spyro: Year of the Dragon | NTSC-U | SCUS-94467 | v1.0 or v1.1 (Greatest Hits) |
 
-Images as `.cue` + `.bin` (Redump dumps). For Spyro 2 and 3 the matching
-`.sbi` file must sit next to the `.cue` with the same name.
+Images as `.cue` + `.bin` (Redump dumps). For the PAL versions of Spyro 2 and
+3 the matching `.sbi` file must sit next to the `.cue` with the same name.
 
 ## Usage
 
