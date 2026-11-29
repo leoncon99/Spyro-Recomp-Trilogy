@@ -73,13 +73,6 @@ powershell -ExecutionPolicy Bypass -File .\package.ps1          # EXE + ZIP in d
 powershell -ExecutionPolicy Bypass -File .\package.ps1 -RunOnly  # run directly
 ```
 
-## Publishing a release
-
-`package.ps1` creates `dist\SpyroRecompTrilogy-<version>.zip` and
-`dist\SpyroRecompTrilogy-<version>.zip.sha256`. Attach **both** to the GitHub
-release (tag `v<version>`): the in-app updater only installs a release whose
-checksum file is present. It follows the latest non-prerelease release.
-
 ## Layout
 
 | Path | Contents |
@@ -87,7 +80,7 @@ checksum file is present. It follows the latest non-prerelease release.
 | `app.py` | Window (pywebview/WebView2); development server with `--serve` |
 | `backend/` | Disc checks, build pipeline, settings, controls, framework patches |
 | `ui/` | User interface (HTML/CSS/JS), translations, fonts |
-| `kits/spyro1-3/` | Per-game project files (without generated code), in-game menu, fixes |
+| `kits/spyro1…3`, `kits/*-ntsc*` | Per-version project files (PAL / NTSC, without generated code), in-game menu, fixes |
 | `kits/common/` | Shared source of the in-game menu (`spyro_menu*.cpp`) |
 
 ## Licences and notes
