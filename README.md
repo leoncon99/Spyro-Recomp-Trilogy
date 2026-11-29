@@ -31,7 +31,7 @@ no prebuilt games** – everything is created on your PC from your images.
 
 | Setup | Building |
 |---|---|
-| ![Choosing disc images](docs/screenshots/setup.png) | ![Building the games](docs/screenshots/building.png) |
+| ![Choosing disc images (PAL and NTSC side by side)](docs/screenshots/setup.png) | ![Building the games](docs/screenshots/building.png) |
 
 ![In-game menu](docs/screenshots/ingame-menu.png)
 
