@@ -172,4 +172,21 @@ def scan_folder(folder: str, max_depth: int = 3) -> list[DiscCheck]:
                 chk = identify(str(Path(root) / name))
                 if chk.game_id:
                     found.append(chk)
-    return found
+    # Several images of one edition (Spyro 3 NTSC v1.0 and v1.1): keep the
+    # pressing listed first in the catalog (the newer one).
+    best: dict[str, tuple[int, DiscCheck]] = {}
+    for chk in found:
+        r = _pressing_rank(chk)
+        if chk.game_id not in best or r < best[chk.game_id][0]:
+            best[chk.game_id] = (r, chk)
+    return [c for _, c in best.values()]
+
+
+def _pressing_rank(chk: DiscCheck) -> int:
+    """Index of the image's pressing in the edition's version list (by size)."""
+    versions = EDITIONS_BY_ID[chk.game_id].versions
+    try:
+        size = parse_cue(Path(chk.path))[0].stat().st_size
+    except Exception:
+        return len(versions)
+    return next((i for i, v in enumerate(versions) if v.bin_size == size), len(versions))
