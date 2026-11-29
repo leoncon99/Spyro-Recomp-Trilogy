@@ -79,6 +79,7 @@ const STRINGS = {
     "hint.choose": "Spiel wählen",
     "hint.play": "Spielen",
     "hint.settings": "Einstellungen",
+    "hint.edition": "PAL / NTSC",
     "hint.back": "Zurück",
 
     "launch.not_installed": "Das Spiel ist nicht eingerichtet.",
@@ -319,6 +320,7 @@ const STRINGS = {
     "hint.choose": "Choose game",
     "hint.play": "Play",
     "hint.settings": "Settings",
+    "hint.edition": "PAL / NTSC",
     "hint.back": "Back",
 
     "launch.not_installed": "This game is not set up.",

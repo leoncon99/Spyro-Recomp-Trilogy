@@ -167,6 +167,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .hint .dpad-h { fill: var(--gold); }
 .hint .pad-a { color: #6be38a; } .hint .pad-y { color: #ffd34d; }
 .hint .pad-x { color: #8fb2ff; } .hint .pad-t { color: #5fd6b8; }
+.hint .pad-xb { color: #6fb6ff; } .hint .pad-s { color: #f28ac6; }
 
 .langpick select {
   appearance: none; border: 0; cursor: pointer; border-radius: 999px; padding: 8px 30px 8px 14px;

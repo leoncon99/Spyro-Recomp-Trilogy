@@ -218,11 +218,26 @@ function updateLibraryStatus() {
 async function chooseEdition(game, id) {
   S.state.edition_pref = await api.set_edition(game, id);
   updateLibraryStatus();
+  renderHint();
+}
+
+/* Installed editions of the selected card, for the PAL/NTSC switch. */
+function activeEditions() {
+  const g = cardEditions()[S.active];
+  return g ? editionsOf(g.game).filter((e) => e.installed) : [];
+}
+function switchActiveEdition() {
+  const g = cardEditions()[S.active];
+  const inst = activeEditions();
+  if (!g || inst.length < 2) return;
+  const next = inst[(inst.findIndex((e) => e.id === g.id) + 1) % inst.length];
+  chooseEdition(g.game, next.id);
 }
 
 function setActive(i) {
   S.active = i;
   $$(".world").forEach((el, j) => el.classList.toggle("is-active", j === i));
+  renderHint();
 }
 
 async function launch(id) {
@@ -635,6 +650,7 @@ function wireStatic() {
     if (e.key === "ArrowLeft") { setActive((S.active + n - 1) % n); $$(".world")[S.active].focus(); }
     if (e.key === "Enter" && !e.target.matches("button")) activeAction("play");
     if (e.key.toLowerCase() === "e") activeAction("settings");
+    if (e.key.toLowerCase() === "v") switchActiveEdition();
   });
 }
 
@@ -675,13 +691,16 @@ const DPAD = `<svg class="dpad" viewBox="0 0 24 24" aria-hidden="true">
 function renderHint() {
   const el = $("#pad-hint");
   if (!el) return;
+  const sw = S.state && S.view === "library" && activeEditions().length > 1;
   if (lastInput === "pad") {
     el.innerHTML = `<span>${DPAD} ${esc(t("hint.choose"))}</span>`
       + `<span><kbd class="pad-a">A</kbd><kbd class="pad-x">✕</kbd> ${esc(t("hint.play"))}</span>`
-      + `<span><kbd class="pad-y">Y</kbd><kbd class="pad-t">△</kbd> ${esc(t("hint.settings"))}</span>`;
+      + `<span><kbd class="pad-y">Y</kbd><kbd class="pad-t">△</kbd> ${esc(t("hint.settings"))}</span>`
+      + (sw ? `<span><kbd class="pad-xb">X</kbd><kbd class="pad-s">□</kbd> ${esc(t("hint.edition"))}</span>` : "");
   } else {
     el.innerHTML = `<span><kbd>←</kbd><kbd>→</kbd> ${esc(t("hint.choose"))}</span>`
-      + `<span><kbd>Enter</kbd> ${esc(t("hint.play"))}</span><span><kbd>E</kbd> ${esc(t("hint.settings"))}</span>`;
+      + `<span><kbd>Enter</kbd> ${esc(t("hint.play"))}</span><span><kbd>E</kbd> ${esc(t("hint.settings"))}</span>`
+      + (sw ? `<span><kbd>V</kbd> ${esc(t("hint.edition"))}</span>` : "");
   }
 }
 window.addEventListener("keydown", () => setInput("keys"), true);
@@ -703,7 +722,7 @@ function pollGamepad() {
     for (const pad of pads) {
       const now = {
         left: press(pad, 14) || pad.axes[0] < -0.6, right: press(pad, 15) || pad.axes[0] > 0.6,
-        a: press(pad, 0), b: press(pad, 1), y: press(pad, 3),
+        a: press(pad, 0), b: press(pad, 1), x: press(pad, 2), y: press(pad, 3),
       };
       const was = prev[pad.index] || {};
       const edge = (k) => now[k] && !was[k];
@@ -717,6 +736,7 @@ function pollGamepad() {
           if (n && edge("left")) setActive((S.active + n - 1) % n);
           if (edge("a")) activeAction("play");
           if (edge("y")) activeAction("settings");
+          if (edge("x")) switchActiveEdition();
         }
       }
       prev[pad.index] = now;
