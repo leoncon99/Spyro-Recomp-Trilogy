@@ -6,6 +6,7 @@ every other key untouched (tomlkit round-trip).
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -75,6 +76,18 @@ SCHEMA += [
      "help": "The NTSC versions leave thin black bars at the top and bottom (hidden on old TVs). "
              "This hides them and stretches the picture slightly in height to fill 4:3, like a CRT did."},
 ]
+# Replays: PSXRecomp records every session as a .psxrpl file and says so on
+# start. The app can not play them, so they are off unless switched on.
+# Frame-rate display: an app setting (@app), handed to the game at launch.
+SCHEMA += [
+    {"id": "record_replays", "section": "@mod",
+     "mod": ("psx.integration.playable-replays", "playable-replays"),
+     "kind": "bool", "default": False, "label": "Record replays", "group": "assist",
+     "help": "Saves each session as a replay file in the game's saves\\replays folder."},
+    {"id": "show_fps", "section": "@app", "kind": "bool", "default": False,
+     "label": "Show frame rate", "group": "assist",
+     "help": "Shows the frame rate in the corner. F switches it during play."},
+]
 SCHEMA_BY_ID = {s["id"]: s for s in SCHEMA}
 
 
@@ -131,6 +144,44 @@ def _mod_set(game: Game, s: dict, on: bool) -> None:
     tmp.replace(p)
 
 
+def ensure_mod_defaults(game: Game) -> None:
+    """Write our default for mod features the game would otherwise turn on by
+    itself (Playable Replays is on in PSXRecomp unless state.toml says no)."""
+    if not _mods_path(game).parent.exists():
+        return
+    doc = _mods_load(game)
+    known = {(f.get("package_id"), f.get("id")) for f in doc.get("feature", [])}
+    for s in SCHEMA:
+        if s["section"] == "@mod" and _offered(s, game) and tuple(s["mod"]) not in known:
+            _mod_set(game, s, s["default"])
+
+
+# ------------------------------------------------------------------ app state
+def _app_path(game: Game) -> Path:
+    from .builder import game_root
+    return game_root(game) / "app_settings.json"
+
+
+def _app_load(game: Game) -> dict:
+    try:
+        return json.loads(_app_path(game).read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _app_set(game: Game, key: str, value: Any) -> None:
+    d = _app_load(game)
+    d[key] = value
+    p = _app_path(game)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(d, indent=1), encoding="utf-8")
+
+
+def app_value(game: Game, setting_id: str) -> Any:
+    s = SCHEMA_BY_ID[setting_id]
+    return _app_load(game).get(setting_id, s["default"])
+
+
 def settings_path(game: Game) -> Path:
     from .builder import product_dir
     return product_dir(game) / "settings.toml"
@@ -164,6 +215,9 @@ def get_all(game: Game) -> dict[str, Any]:
         if s["section"] == "@mod":
             out[s["id"]] = _mod_get(game, s)
             continue
+        if s["section"] == "@app":
+            out[s["id"]] = app_value(game, s["id"])
+            continue
         default = s.get("existing_default", s["default"]) if existing else s["default"]
         sec = doc.get(s["section"], {})
         keys = s["key"] if isinstance(s["key"], list) else [s["key"]]
@@ -179,6 +233,9 @@ def set_value(game: Game, setting_id: str, value: Any) -> dict[str, Any]:
         if _offered(s, game):
             _mod_set(game, s, value)
         return get_all(game)
+    if s["section"] == "@app":
+        _app_set(game, s["id"], value)
+        return get_all(game)
     doc = _load(game)
     if s["section"] not in doc:
         doc[s["section"]] = tomlkit.table()
@@ -193,6 +250,8 @@ def reset(game: Game) -> dict[str, Any]:
     for s in SCHEMA:
         if s["section"] == "@mod" and _offered(s, game):
             _mod_set(game, s, s["default"])
+        if s["section"] == "@app":
+            _app_set(game, s["id"], s["default"])
     doc = _load(game)
     for s in SCHEMA:
         if s["section"] in doc:
@@ -213,7 +272,7 @@ def ensure_defaults(game: Game, cue: str | None, force: bool = False) -> None:
         if sec not in doc:
             doc[sec] = tomlkit.table()
     for s in SCHEMA:
-        if s["section"] == "@mod":
+        if s["section"] in ("@mod", "@app"):
             continue
         default = s.get("existing_default", s["default"]) if existing else s["default"]
         for k in (s["key"] if isinstance(s["key"], list) else [s["key"]]):

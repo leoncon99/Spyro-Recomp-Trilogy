@@ -35,6 +35,9 @@ no prebuilt games** – everything is created on your PC from your images.
   sit next to the game's own memory-card saves and never replace them.
 - **Rewind** (off by default, Settings → Assists): F8 or Select+R3 shows the
   last 12 seconds as a film strip – pick a moment and carry on from there.
+- **Frame-rate display and replays** (both off by default, Settings →
+  Assists): show the frame rate from the start, or let PSXRecomp save each
+  session as a replay file in the game's `saves\replays` folder.
 - **Safe saves:** memory cards live outside the build folders, so rebuilding or
   updating never touches them. Each version (PAL / NTSC) has its own cards.
 - **Updates from inside the app:** checks GitHub for a new release on start,
@@ -100,7 +103,7 @@ app (Settings → Controls). On top of that, the games know these shortcuts:
 | Fast forward on / off | F9 | – |
 | Fullscreen on / off | Alt+Enter or Ctrl+F | – |
 | Scanlines on / off | F6 | – |
-| Frame rate and performance display | F | – |
+| Frame rate display on / off (always on: Settings → Assists) | F | – |
 | Volume up / down | Numpad + / Numpad − | – |
 | Controller "Analog" button | F3 | – |
 | Swap controller 1 to port 2 and back | Ctrl+F6 | – |

@@ -11,7 +11,7 @@ from typing import Any, Optional
 from . import builder, controls, discs, settings, tools, updater
 from .catalog import EDITIONS as GAMES, EDITIONS_BY_ID as GAMES_BY_ID, GAME_IDS, KIT_STAMP
 
-VERSION = "0.8.1"
+VERSION = "0.8.2"
 
 
 class Api:
@@ -143,8 +143,10 @@ class Api:
         builder.migrate_saves(g)
         saves = builder.saves_dir(g)
         saves.mkdir(parents=True, exist_ok=True)
+        settings.ensure_mod_defaults(g)          # e.g. replays stay off unless switched on
+        extra = {"PSX_FPS_TELEMETRY": "1"} if settings.app_value(g, "show_fps") else {}
         self._spawn(game_id, [str(exe), "--no-launcher", "--memcard-dir", str(saves)], exe.parent,
-                    bring_back=True)
+                    bring_back=True, extra_env=extra)
         return {"ok": True}
 
     def open_advanced(self, game_id: str) -> dict:
@@ -232,12 +234,15 @@ class Api:
         return True
 
     # ---------------------------------------------------------- helpers
-    def _spawn(self, game_id: str, argv: list[str], cwd: Path, bring_back: bool = False) -> None:
+    def _spawn(self, game_id: str, argv: list[str], cwd: Path, bring_back: bool = False,
+               extra_env: dict[str, str] | None = None) -> None:
         flags = 0
         if tools.IS_WINDOWS:
             flags = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
         env = dict(os.environ)
         env["SPYRO_LANG"] = str(self.get_prefs().get("lang") or "")   # in-game menu language
+        env.pop("PSX_FPS_TELEMETRY", None)
+        env.update(extra_env or {})
         with self._lock:
             proc = subprocess.Popen(argv, cwd=cwd, creationflags=flags, env=env,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

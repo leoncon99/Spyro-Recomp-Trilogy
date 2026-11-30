@@ -404,15 +404,23 @@ int spyro_session_set(int setting, int value) {
  * restart happens as before. The slot is a hidden one after the quick-save
  * slot (framework patch level 9), so it never overwrites a player's slot. */
 constexpr int kResumeSlot = SAVESTATE_RESUME_SLOT;
+
+/* The restarted game resumes from a save state, so it can not record a replay
+ * "from power-on"; tell it not to try (that only shows a confusing message). */
+void set_resume_env(const char *slot) {
+    set_env("PSX_LOAD_SLOT", slot);
+    set_env("PSX_REPLAY_RECORD_BOOT", slot ? "0" : nullptr);
+}
+
 void restart_with_resume() {
     PSXSavestateStatus before{};
     savestate_get_status(&before);
     (void)savestate_take_save_failed();
     char slot[8];
     std::snprintf(slot, sizeof slot, "%d", kResumeSlot);
-    set_env("PSX_LOAD_SLOT", slot);              // read by the restarted game
+    set_resume_env(slot);                        // read by the restarted game
     if (!savestate_request_save(kResumeSlot)) {
-        set_env("PSX_LOAD_SLOT", nullptr);
+        set_resume_env(nullptr);
         g_inner_exit(PSX_MENU_EXIT_RELAUNCH);
         return;
     }
@@ -429,7 +437,7 @@ void restart_with_resume() {
                 break;
             }
         }
-        if (!ok) set_env("PSX_LOAD_SLOT", nullptr);
+        if (!ok) set_resume_env(nullptr);
         std::fprintf(stdout, "spyro: settings restart %s\n", ok ? "resumes from a save state" : "without a save state");
         std::fflush(stdout);
         g_resume_busy = false;
@@ -443,7 +451,11 @@ void spyro_request_exit(int how) {
     if (how == PSX_MENU_EXIT_TO_FRONTEND) how = PSX_MENU_EXIT_QUIT;
     if (how == PSX_MENU_EXIT_RELAUNCH) {
         if (g_cold_restart.exchange(false)) {
-            set_env("PSX_LOAD_SLOT", nullptr);       // "Restart game" boots fresh
+#if defined(SPYRO_HAS_SAVESTATE)
+            set_resume_env(nullptr);                 // "Restart game" boots fresh
+#else
+            set_env("PSX_LOAD_SLOT", nullptr);
+#endif
         } else {
 #if defined(SPYRO_HAS_SAVESTATE)
             if (g_resume_busy) return;
