@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-11"
+PATCH_LEVEL = "spyro-patches-12"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -527,6 +527,42 @@ static void rasterize_panel(void)
      '''            if (dh < 8) dh = h;
             if (psx_rewind_overlay_native() && w > 0)  /* Spyro Recomp Trilogy */
                 dh = (h * lw) / w;'''),
+]
+
+# Level 12: a settings restart starts a new process with the old environment.
+# Keep what the player switched with hotkeys (F = frame-rate display,
+# F6 = scanlines) by updating the variables the runtime reads at start, and
+# let a scanline change in the in-game menu win over an earlier F6.
+_SETENV = '''#ifdef _WIN32
+    _putenv_s(SPYRO_ENV_NAME, SPYRO_ENV_VALUE);
+#else
+    setenv(SPYRO_ENV_NAME, SPYRO_ENV_VALUE, 1);
+#endif'''
+def _setenv(indent: str, name: str, value: str) -> str:
+    body = _SETENV.replace("SPYRO_ENV_NAME", name).replace("SPYRO_ENV_VALUE", value)
+    return "\n".join((l if l.startswith("#") else indent + l.strip()) for l in body.splitlines())
+
+PATCHES += [
+    (_MAIN, '''    const int enabled = fps_telemetry_enabled() ? 0 : 1;
+    s_fps_telemetry_enabled = enabled;''',
+     '''    const int enabled = fps_telemetry_enabled() ? 0 : 1;
+    s_fps_telemetry_enabled = enabled;
+    /* Spyro Recomp Trilogy: a settings restart keeps the display as left. */
+''' + _setenv("    ", '"PSX_FPS_TELEMETRY"', 'enabled ? "1" : "0"')),
+    (_MAIN, '''                psx_video_set_scanlines(g_video_scanlines ? 0 : 1,
+                                        g_video_scanline_strength);
+                char msg[48];''',
+     '''                psx_video_set_scanlines(g_video_scanlines ? 0 : 1,
+                                        g_video_scanline_strength);
+                /* Spyro Recomp Trilogy: a settings restart keeps F6's choice. */
+''' + _setenv("                ", '"PSX_SCANLINES"', 'g_video_scanlines ? "1" : "0"') + '''
+                char msg[48];'''),
+    (_MAIN, '''        case PSX_MENU_SESSION_SCANLINES: x["video.scanlines"] = value ? "true" : "false"; break;''',
+     '''        case PSX_MENU_SESSION_SCANLINES:
+            x["video.scanlines"] = value ? "true" : "false";
+            /* Spyro Recomp Trilogy: the menu's choice wins over an earlier F6. */
+''' + _setenv("            ", '"PSX_SCANLINES"', 'value ? "1" : "0"') + '''
+            break;'''),
 ]
 
 def apply(root: Path) -> None:
