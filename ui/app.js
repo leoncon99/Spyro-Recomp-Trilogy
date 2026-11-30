@@ -600,7 +600,7 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add("is-on");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("is-on"), 3200);
+  toastTimer = setTimeout(() => t.classList.remove("is-on"), Math.max(3200, msg.length * 60));
 }
 
 /* ------------------------------------------------------------------ wiring */

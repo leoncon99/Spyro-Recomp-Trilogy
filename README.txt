@@ -33,6 +33,10 @@ How it works
 In game
 -------
   Menu (settings, quit):  F10  or  Ctrl+L  or controller Select + L3
+  Save states (12 slots): F7  or  controller Select + R1
+                          (arrows / D-pad: slot, Enter / Cross: load,
+                          Shift+Enter / Square: save, Esc / Circle: back)
+  Quick save / load:      F5 / Shift+F5
   Toggle fullscreen:      Alt+Enter
 
 NTSC versions: thin black bars at the top and bottom are how the games draw

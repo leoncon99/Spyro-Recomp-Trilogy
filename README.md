@@ -30,6 +30,9 @@ no prebuilt games** – everything is created on your PC from your images.
   a 4:3 picture, like a CRT did. Off by default.
 - **In-game menu** (F10 · Ctrl+L · Select+L3) in the app's style. Changing a
   setting that needs a restart resumes right where you were.
+- **Save states:** twelve slots with a picture and the time, in their own
+  menu (F7 · Select+R1). F5 quick-saves, Shift+F5 loads the quick save. They
+  sit next to the game's own memory-card saves and never replace them.
 - **Safe saves:** memory cards live outside the build folders, so rebuilding or
   updating never touches them. Each version (PAL / NTSC) has its own cards.
 - **Updates from inside the app:** checks GitHub for a new release on start,

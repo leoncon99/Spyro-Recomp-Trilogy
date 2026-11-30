@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-8"
+PATCH_LEVEL = "spyro-patches-9"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -365,6 +365,73 @@ void gpu_get_display_info(GpuDisplayInfo* out) {
     (_PSXPROV, '''        {"display.dithering", PSX_MENU_SESSION_DITHERING},''',
      '''        {"display.crop_borders", 101},  /* answered by the game (Spyro Recomp Trilogy) */
         {"display.dithering", PSX_MENU_SESSION_DITHERING},'''),
+]
+
+# Level 9: (a) the game may paint the save-state menu (F7 / Select+R1) itself,
+# so it matches the app (spyro_savestate_ui.cpp); the runtime keeps input,
+# slots and saving. (b) A hidden save-state slot for the settings restart, so
+# it never overwrites a player's slot.
+_SSM_H = "psxrecomp/runtime/include/psx_savestate_menu.h"
+_SSM_C = "psxrecomp/runtime/src/psx_savestate_menu.c"
+_SS_H = "psxrecomp/runtime/include/savestate.h"
+_SS_C = "psxrecomp/runtime/src/savestate.c"
+PATCHES += [
+    (_SSM_H, '''int  psx_savestate_menu_overlay_image(const uint32_t **pixels, int *w, int *h);''',
+     '''int  psx_savestate_menu_overlay_image(const uint32_t **pixels, int *w, int *h);
+/* Spyro Recomp Trilogy: a game may paint the menu itself. Called every frame
+ * while the menu is open (dirty = slots, selection or message changed);
+ * returns opaque ARGB pixels and their size, or NULL for the built-in picture. */
+typedef const uint32_t *(*PsxSavestateMenuPainter)(int dirty, int selected_slot,
+                                                   const char *unavailable, int *w, int *h);
+void psx_savestate_menu_set_painter(PsxSavestateMenuPainter painter);'''),
+    (_SSM_C, '''void psx_savestate_menu_set_state(int open, int selected_slot)
+{''',
+     '''static PsxSavestateMenuPainter s_painter;
+
+void psx_savestate_menu_set_painter(PsxSavestateMenuPainter painter)
+{
+    s_painter = painter;
+    s_dirty = 1;
+}
+
+void psx_savestate_menu_set_state(int open, int selected_slot)
+{'''),
+    (_SSM_C, '''    if (s_dirty)
+        rasterize_panel();
+    if (pixels) *pixels = s_panel;''',
+     '''    if (s_painter) {
+        int pw = 0, ph = 0;
+        const uint32_t *painted = s_painter(s_dirty, s_selected, s_unavailable, &pw, &ph);
+        if (painted && pw > 0 && ph > 0) {
+            s_dirty = 0;
+            if (pixels) *pixels = painted;
+            if (w) *w = pw;
+            if (h) *h = ph;
+            return 1;
+        }
+    }
+    if (s_dirty)
+        rasterize_panel();
+    if (pixels) *pixels = s_panel;'''),
+    (_SS_H, '''#define SAVESTATE_QUICK_SLOT SAVESTATE_SLOTS''',
+     '''#define SAVESTATE_QUICK_SLOT SAVESTATE_SLOTS
+/* Spyro Recomp Trilogy: hidden slot for the settings restart (never listed). */
+#define SAVESTATE_RESUME_SLOT (SAVESTATE_QUICK_SLOT + 1)'''),
+    (_SS_C, '''    if (!s_configured || !s_content_scope_valid) return 0;
+    if (slot < 0 || slot > SAVESTATE_QUICK_SLOT) return 0;''',
+     '''    if (!s_configured || !s_content_scope_valid) return 0;
+    if (slot < 0 || slot > SAVESTATE_RESUME_SLOT) return 0;'''),
+    (_SS_C, '''    if (slot < 0 || slot > SAVESTATE_QUICK_SLOT) return 0;
+    s_save_failed = 0;''',
+     '''    if (slot < 0 || slot > SAVESTATE_RESUME_SLOT) return 0;
+    s_save_failed = 0;'''),
+    (_SS_C, '''    if (slot < 0 || slot > SAVESTATE_QUICK_SLOT) return 0;
+    if (!psx_hle_scheduler_enabled()) {''',
+     '''    if (slot < 0 || slot > SAVESTATE_RESUME_SLOT) return 0;
+    if (!psx_hle_scheduler_enabled()) {'''),
+    (_MAIN, '''            if (!end || *end != '\\0' || parsed < 0 || parsed >= SAVESTATE_SLOTS) {''',
+     '''            if (!end || *end != '\\0' || parsed < 0 ||
+                (parsed >= SAVESTATE_SLOTS && parsed != SAVESTATE_RESUME_SLOT)) {'''),
 ]
 
 def apply(root: Path) -> None:

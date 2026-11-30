@@ -400,8 +400,9 @@ int spyro_session_set(int setting, int value) {
 /* A settings change that needs a restart: save the game to a reserved state
  * slot, then restart into that state, so the player continues exactly where
  * the menu was closed instead of at the boot screen. If saving fails, the
- * restart happens as before. */
-constexpr int kResumeSlot = SAVESTATE_SLOTS - 1;
+ * restart happens as before. The slot is a hidden one after the quick-save
+ * slot (framework patch level 9), so it never overwrites a player's slot. */
+constexpr int kResumeSlot = SAVESTATE_RESUME_SLOT;
 void restart_with_resume() {
     PSXSavestateStatus before{};
     savestate_get_status(&before);
