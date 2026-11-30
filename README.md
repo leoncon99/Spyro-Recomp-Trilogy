@@ -33,6 +33,8 @@ no prebuilt games** – everything is created on your PC from your images.
 - **Save states:** twelve slots with a picture and the time, in their own
   menu (F7 · Select+R1). F5 quick-saves, Shift+F5 loads the quick save. They
   sit next to the game's own memory-card saves and never replace them.
+- **Rewind** (off by default, Settings → Assists): F8 or Select+R3 shows the
+  last 12 seconds as a film strip – pick a moment and carry on from there.
 - **Safe saves:** memory cards live outside the build folders, so rebuilding or
   updating never touches them. Each version (PAL / NTSC) has its own cards.
 - **Updates from inside the app:** checks GitHub for a new release on start,
@@ -48,6 +50,8 @@ no prebuilt games** – everything is created on your PC from your images.
 | In-game menu | Save states |
 |---|---|
 | ![In-game menu](docs/screenshots/ingame-menu.png) | ![Save-state menu with twelve slots](docs/screenshots/save-states.png) |
+
+![Rewind film strip at the bottom of the game](docs/screenshots/rewind.png)
 
 ## Supported discs
 
