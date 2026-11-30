@@ -1,4 +1,4 @@
-"""Fill a folder with every file the app downloads, for the mirror release.
+r"""Fill a folder with every file the app downloads, for the mirror release.
 
 Run from the repository root (package.ps1 creates .venv):
 

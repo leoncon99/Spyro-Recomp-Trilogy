@@ -106,15 +106,17 @@ class Dep:
 
 
 FRAMEWORK_SHA256 = {
-    "psxrecomp": "",
-    "recomp-ui": "",
-    "recomp-net": "",
-    "rbengine": "",
+    "psxrecomp": "2bb21e9d4c22e59284d94ca2680cc9149d8cd81c02e246e33bba9b4978b2e650",
+    "recomp-ui": "84882dabd925cc995f43e84c00118bf9098bfefe72a787c03fa684d1e4e10895",
+    "recomp-net": "4e79a951da231fc3216613dc201f7659cd2f7ba970a41c49360df253c5d73837",
+    "rbengine": "d15734e40d71fa8e0d81e179e121eb9086c49fb2ce57d9e68695dd320c51f20f",
 }
 
 DEPS: dict[str, Dep] = {
-    "python": Dep("python.3.12.8.nupkg", "", PYTHON_NUGET_URL),
-    "toolchain": Dep(f"cmake-clang-v1-windows-x64-{TOOLCHAIN_VERSION}.zip", "",
+    "python": Dep("python.3.12.8.nupkg", "406856be971d957e0bee7a5cefe20a5ec78d70a495e9e33cd0e53d31faec049d",
+                  PYTHON_NUGET_URL),
+    "toolchain": Dep(f"cmake-clang-v1-windows-x64-{TOOLCHAIN_VERSION}.zip",
+                     "28da9742385e7ff875b3d9311e8ed89dbdc84f27b6ecba2bc0d0acc11f6d2b4d",
                      "https://github.com/RetroPortingToolKit/RetroPorting-Toolchains/releases/download/"
                      f"{TOOLCHAIN_VERSION}/cmake-clang-v1-windows-x64.zip"),
     # Libraries the framework would otherwise fetch while building; the app puts
