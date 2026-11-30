@@ -87,3 +87,53 @@ KIT_STAMP = "14"
 # is the official python.org build in a normal (non-embedded) layout, so
 # scripts import their sibling modules as usual.
 PYTHON_NUGET_URL = "https://www.nuget.org/api/v2/package/python/3.12.8"
+
+# ------------------------------------------------------------------ downloads
+# Every file the app downloads, pinned by name and SHA256. The app tries the
+# original source first; if that is gone or serves something else, it takes
+# the copy from our mirror (a release of leoncon99/Spyro-Recomp-Trilogy-Deps;
+# tools/mirror_deps.py fills a folder to upload there). A new framework pin or
+# toolchain version needs its files added to the mirror and new hashes here.
+MIRROR_URL = "https://github.com/leoncon99/Spyro-Recomp-Trilogy-Deps/releases/download/deps"
+TOOLCHAIN_VERSION = "v1.0.14"
+
+
+@dataclass(frozen=True)
+class Dep:
+    file: str      # name in the mirror (and in the framework's third_party/)
+    sha256: str
+    url: str       # original source
+
+
+FRAMEWORK_SHA256 = {
+    "psxrecomp": "",
+    "recomp-ui": "",
+    "recomp-net": "",
+    "rbengine": "",
+}
+
+DEPS: dict[str, Dep] = {
+    "python": Dep("python.3.12.8.nupkg", "", PYTHON_NUGET_URL),
+    "toolchain": Dep(f"cmake-clang-v1-windows-x64-{TOOLCHAIN_VERSION}.zip", "",
+                     "https://github.com/RetroPortingToolKit/RetroPorting-Toolchains/releases/download/"
+                     f"{TOOLCHAIN_VERSION}/cmake-clang-v1-windows-x64.zip"),
+    # Libraries the framework would otherwise fetch while building; the app puts
+    # them into psxrecomp/third_party/ (file names and hashes as in its
+    # deps.manifest, so the framework takes them instead of downloading).
+    "SDL3": Dep("SDL3-3.4.10.tar.gz", "12b34280415ec8418c864408b93d008a20a6530687ee613d60bfbd20411f2785",
+                "https://github.com/libsdl-org/SDL/releases/download/release-3.4.10/SDL3-3.4.10.tar.gz"),
+    "psx_zlib": Dep("zlib-1.3.1.tar.gz", "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23",
+                    "https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz"),
+    "psx_openxr_sdk": Dep("OpenXR-SDK-b76b80adaf65ac3ad6cc1ce61974fb29a5d02352.tar.gz",
+                          "fb8962fe83ca8a5987ebb3d717aa297ea355540449fa230b25307824eab800f4",
+                          "https://github.com/KhronosGroup/OpenXR-SDK/archive/"
+                          "b76b80adaf65ac3ad6cc1ce61974fb29a5d02352.tar.gz"),
+    "psx_libwebp": Dep("libwebp-4fa21912338357f89e4fd51cf2368325b59e9bd9.tar.gz",
+                       "923f3382a47a2af185c3240c954cf004428b237bd7317413a95146d01eb4b94b",
+                       "https://codeload.github.com/webmproject/libwebp/tar.gz/"
+                       "4fa21912338357f89e4fd51cf2368325b59e9bd9"),
+}
+for _name, (_repo, _sha, _rel) in FRAMEWORK.items():
+    DEPS["framework:" + _name] = Dep(f"{_name}-{_sha}.zip", FRAMEWORK_SHA256[_name],
+                                     f"https://codeload.github.com/{_repo}/zip/{_sha}")
+THIRD_PARTY = ("SDL3", "psx_zlib", "psx_openxr_sdk", "psx_libwebp")

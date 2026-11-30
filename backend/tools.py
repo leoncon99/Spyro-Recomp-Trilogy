@@ -1,10 +1,12 @@
-"""Data folder layout and one-time downloads (Python, framework sources).
+"""Data folder layout and one-time downloads (Python, framework sources,
+compiler pack, libraries the framework builds with).
 
-Nothing of the games is downloaded. The compiler pack is fetched by the
-framework itself (`psxrecomp_cli.py ensure-toolchain`) into its shared cache.
+Nothing of the games is downloaded. Every download is pinned in catalog.DEPS
+by SHA256 and comes from its original source or, failing that, our mirror.
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import shutil
@@ -17,7 +19,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable, Optional
 
-from .catalog import FRAMEWORK, FRAMEWORK_STAMP, PYTHON_NUGET_URL
+from .catalog import DEPS, FRAMEWORK, FRAMEWORK_STAMP, MIRROR_URL, THIRD_PARTY
 
 IS_WINDOWS = os.name == "nt"
 Progress = Callable[[float, str], None]
@@ -72,9 +74,69 @@ def _download(url: str, progress: Optional[Progress], label: str) -> bytes:
         return buf.getvalue()
 
 
-def _extract_github_zip(blob: bytes, dest: Path) -> None:
+class DownloadError(RuntimeError):
+    pass
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _download_to(url: str, dest: Path, progress: Optional[Progress], label: str) -> None:
+    req = urllib.request.Request(url, headers={"User-Agent": "SpyroRecompTrilogy-Setup"})
+    ctx = ssl.create_default_context()
+    with urllib.request.urlopen(req, context=ctx, timeout=60) as r, open(dest, "wb") as out:
+        total = int(r.headers.get("Content-Length") or 0)
+        done = 0
+        while True:
+            chunk = r.read(1 << 16)
+            if not chunk:
+                break
+            out.write(chunk)
+            done += len(chunk)
+            if progress:
+                progress(done / total if total else 0.0, f"{label} – {done / 1e6:.1f} MB")
+
+
+def fetch(dep_id: str, progress: Optional[Progress] = None, label: str = "") -> Path:
+    """Download a pinned file (original source, else our mirror) into
+    downloads/ and return its path. A file whose SHA256 does not match is
+    never used. The caller deletes the file when done with it."""
+    dep = DEPS[dep_id]
+    folder = data_dir() / "downloads"
+    folder.mkdir(parents=True, exist_ok=True)
+    dest = folder / dep.file
+    if dest.exists() and (not dep.sha256 or sha256_file(dest) == dep.sha256):
+        return dest
+    part = dest.with_name(dest.name + ".part")
+    problems = []
+    urls = [dep.url, f"{MIRROR_URL}/{dep.file}"]
+    if os.environ.get("SPYRO_FORCE_MIRROR"):   # testing: skip the original source
+        urls = urls[1:]
+    for url in urls:
+        try:
+            _download_to(url, part, progress, label or dep.file)
+        except Exception as exc:  # noqa: BLE001
+            problems.append(f"{url}: {exc}")
+            continue
+        got = sha256_file(part)
+        if dep.sha256 and got != dep.sha256:
+            problems.append(f"{url}: checksum {got} instead of {dep.sha256}")
+            continue
+        part.replace(dest)
+        return dest
+    part.unlink(missing_ok=True)
+    raise DownloadError(f"Could not download {dep.file}:\n" + "\n".join(problems))
+
+
+def _extract_github_zip(blob: "bytes | Path", dest: Path) -> None:
     """GitHub source zips have one top folder; strip it."""
-    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+    src = blob if isinstance(blob, Path) else io.BytesIO(blob)
+    with zipfile.ZipFile(src) as z:
         names = z.namelist()
         top = names[0].split("/")[0] + "/"
         for info in z.infolist():
@@ -102,9 +164,10 @@ def ensure_python(progress: Optional[Progress] = None) -> Path:
     dest = data_dir() / "tools" / "python"
     tmp = dest.with_name("python.partial")
     shutil.rmtree(tmp, ignore_errors=True)
-    blob = _download(PYTHON_NUGET_URL, progress, "Python")
-    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+    pkg = fetch("python", progress, "Python")
+    with zipfile.ZipFile(pkg) as z:
         z.extractall(tmp)
+    pkg.unlink(missing_ok=True)
     shutil.rmtree(dest, ignore_errors=True)
     tmp.rename(dest)
     return exe
@@ -117,6 +180,7 @@ def ensure_framework(progress: Optional[Progress] = None) -> Path:
     marker = root / ".complete"
     if marker.exists():
         framework_patches.apply(root)   # also upgrades an already downloaded framework
+        ensure_third_party(root, progress)
         return root
     tmp = root.with_name(root.name + ".partial")
     shutil.rmtree(tmp, ignore_errors=True)
@@ -138,14 +202,35 @@ def ensure_framework(progress: Optional[Progress] = None) -> Path:
                             ignore=shutil.ignore_patterns(".git", "build", "__pycache__"))
             sub(1.0, f"{name} kopiert")
         else:
-            url = f"https://codeload.github.com/{repo}/zip/{sha}"
-            blob = _download(url, sub, f"Framework: {name}")
-            _extract_github_zip(blob, dest)
+            archive = fetch("framework:" + name, sub, f"Framework: {name}")
+            _extract_github_zip(archive, dest)
+            archive.unlink(missing_ok=True)
     framework_patches.apply(tmp)
     shutil.rmtree(root, ignore_errors=True)
     tmp.rename(root)
     marker.write_text(FRAMEWORK_STAMP)
+    ensure_third_party(root, progress)
     return root
+
+
+def ensure_third_party(root: Path, progress: Optional[Progress] = None) -> None:
+    """Put the libraries the framework builds with into its third_party/, so
+    building needs no download. Best effort: if one is missing the framework
+    still tries its own download, as before."""
+    folder = root / "psxrecomp" / "third_party"
+    if not folder.is_dir():
+        return
+    for dep_id in THIRD_PARTY:
+        dep = DEPS[dep_id]
+        target = folder / dep.file
+        if target.exists() and sha256_file(target) == dep.sha256:
+            continue
+        try:
+            archive = fetch(dep_id, progress, dep.file)
+            shutil.copyfile(archive, target)
+            archive.unlink(missing_ok=True)
+        except Exception:  # noqa: BLE001
+            target.unlink(missing_ok=True)
 
 
 def link_dir(target: Path, link: Path) -> None:

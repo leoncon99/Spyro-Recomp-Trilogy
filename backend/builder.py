@@ -233,16 +233,41 @@ class BuildRunner:
         if tools.IS_WINDOWS and not os.environ.get("SPYRO_NO_TOOLCHAIN_DOWNLOAD"):
             self.global_progress, self.global_stage, self.global_args = 0.5, "tools.compiler", {}
             self._emit()
-            self.toolchain_bin = self._ensure_toolchain(fw)
+            self.toolchain_bin = self._ensure_toolchain(fw, prog(0.5, 0.5))
         self.global_progress, self.global_stage, self.global_args = 1.0, "tools.ready", {}
         self._emit()
 
-    def _ensure_toolchain(self, fw: Path) -> str:
-        """cmake-clang pack into the framework's shared cache; returns its bin dir."""
+    def _ensure_toolchain(self, fw: Path, progress=None) -> str:
+        """cmake-clang pack into the framework's shared cache; returns its bin dir.
+
+        A pack that is already installed is used as it is. Otherwise the app
+        downloads the pinned pack itself (catalog.DEPS["toolchain"], original
+        source or our mirror, checked by SHA256) and lets the framework install
+        it - never "whatever is latest" from the toolchain repo."""
         work = tools.data_dir() / "tools"
         work.mkdir(parents=True, exist_ok=True)
-        argv = [str(tools.python_exe()), str(fw / "psxrecomp" / "psxrecomp_cli.py"), "ensure-toolchain",
+        base = [str(tools.python_exe()), str(fw / "psxrecomp" / "psxrecomp_cli.py"), "ensure-toolchain",
                 "--project-root", str(work), "--json-progress"]
+        bin_dir, out = self._run_toolchain(base + ["--no-download"], work)
+        if bin_dir:
+            return bin_dir
+        if tools.IS_WINDOWS:
+            try:
+                pack = tools.fetch("toolchain", progress, "Compiler")
+            except tools.DownloadError as exc:
+                raise BuildError("err.compiler", str(exc), detail=str(exc))
+            bin_dir, out = self._run_toolchain(base + ["--from-zip", str(pack)], work)
+            if bin_dir:
+                pack.unlink(missing_ok=True)
+                return bin_dir
+        else:
+            bin_dir, out = self._run_toolchain(base, work)
+            if bin_dir:
+                return bin_dir
+        tail = "\n".join((out.stdout + out.stderr).splitlines()[-8:])
+        raise BuildError("err.compiler", tail, detail=tail)
+
+    def _run_toolchain(self, argv: list, work: Path):
         out = subprocess.run(argv, cwd=work, capture_output=True, text=True, encoding="utf-8",
                              errors="replace", creationflags=0x08000000 if tools.IS_WINDOWS else 0)
         bin_dir = ""
@@ -253,10 +278,7 @@ class BuildRunner:
                     bin_dir = json.loads(s).get("toolchain_bin", "") or bin_dir
                 except ValueError:
                     pass
-        if out.returncode != 0 or not bin_dir:
-            tail = "\n".join((out.stdout + out.stderr).splitlines()[-8:])
-            raise BuildError("err.compiler", tail, detail=tail)
-        return bin_dir
+        return (bin_dir if out.returncode == 0 else ""), out
 
     # ---------------------------------------------------------- one game
     def _build_one(self, game: Game, cue: str, job: JobState) -> None:
