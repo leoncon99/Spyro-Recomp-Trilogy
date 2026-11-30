@@ -25,7 +25,7 @@ SCHEMA: list[dict[str, Any]] = [
      "label": "VSync", "group": "display",
      "help": "Prevents tearing. \"Off\" responds slightly faster but may tear."},
     {"id": "internal_resolution", "section": "video", "key": "internal_resolution", "kind": "choice",
-     "default": "4x",
+     "default": "1x",
      "choices": [["1x", "Original (1×)"], ["2x", "2×"], ["3x", "3× (≈ 720p)"], ["4x", "4× (≈ 1080p)"],
                  ["6x", "6× (≈ 1440p)"], ["8x", "8×"], ["9x", "9× (≈ 4K)"], ["display", "Match monitor"],
                  ["auto", "Automatic (dynamic)"]],
@@ -40,6 +40,16 @@ SCHEMA: list[dict[str, Any]] = [
                  ["bilinear", "Smooth (everything)"], ["xbr", "xBR (upscaled)"]],
      "label": "Textures", "group": "graphics",
      "help": "\"Smooth (3D world only)\" smooths the landscape but keeps text and menus sharp."},
+    {"id": "smoothing", "section": "video", "key": "antialiasing", "kind": "choice", "default": False,
+     # Installs from before this setting keep what they had: the runtime's smooth scaling.
+     "existing_default": True,
+     "choices": [[False, "Sharp (original pixels)"], [True, "Smooth"]],
+     "label": "Picture scaling", "group": "graphics",
+     "help": "How the picture is scaled to your screen. Sharp keeps the original hard pixel edges."},
+    {"id": "dithering", "section": "video", "key": "dithering", "kind": "choice", "default": "on",
+     "choices": [["on", "Original (like the console)"], ["fine", "Fine"], ["off", "Off (true colour)"]],
+     "label": "Dithering", "group": "graphics",
+     "help": "The console's fine dot pattern that smooths colour gradients. Off shows true colour."},
     {"id": "pgxp", "section": "video", "key": ["geometry_correction", "perspective_texturing"],
      "kind": "bool", "default": False, "label": "Wobble fix (PGXP, experimental)", "group": "graphics",
      "help": "Experimental: in the Spyro games it only steadies some polygon edges and does not fix warped textures."},
@@ -81,11 +91,13 @@ def _save(game: Game, doc: tomlkit.TOMLDocument) -> None:
 
 def get_all(game: Game) -> dict[str, Any]:
     doc = _load(game)
+    existing = "internal_resolution" in doc.get("video", {})
     out = {}
     for s in SCHEMA:
+        default = s.get("existing_default", s["default"]) if existing else s["default"]
         sec = doc.get(s["section"], {})
         keys = s["key"] if isinstance(s["key"], list) else [s["key"]]
-        val = sec.get(keys[0], s["default"]) if hasattr(sec, "get") else s["default"]
+        val = sec.get(keys[0], default) if hasattr(sec, "get") else default
         out[s["id"]] = _plain(val)
     return out
 
@@ -117,13 +129,17 @@ def reset(game: Game) -> dict[str, Any]:
 def ensure_defaults(game: Game, cue: str | None, force: bool = False) -> None:
     """First-install defaults: our own picks plus the disc location."""
     doc = _load(game)
+    # Settings from an earlier install: a setting added since then takes its
+    # "existing_default" (what the game showed before), not the new default.
+    existing = not force and "internal_resolution" in doc.get("video", {})
     for sec in ("video", "audio", "launcher", "disc"):
         if sec not in doc:
             doc[sec] = tomlkit.table()
     for s in SCHEMA:
+        default = s.get("existing_default", s["default"]) if existing else s["default"]
         for k in (s["key"] if isinstance(s["key"], list) else [s["key"]]):
             if force or k not in doc[s["section"]]:
-                doc[s["section"]][k] = s["default"]
+                doc[s["section"]][k] = default
     # Our launcher replaces the per-game one; the game boots straight in.
     doc["launcher"]["skip_launcher"] = True
     if cue:
@@ -144,7 +160,7 @@ def _coerce(s: dict, value: Any) -> Any:
         return max(s["min"], min(s["max"], int(value)))
     allowed = [c[0] for c in s["choices"]]
     for a in allowed:
-        if str(a) == str(value):
+        if str(a).lower() == str(value).lower():   # "false" from the UI matches False
             return a
     raise ValueError(f"Invalid value for {s['label']}: {value}")
 
