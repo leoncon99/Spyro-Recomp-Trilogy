@@ -11,3 +11,19 @@ Notes for the maintainer.
    present, and it follows the latest non-prerelease release.
 4. If kit files changed (anything under `kits/`), raise `KIT_STAMP` in
    `backend/catalog.py`, so the library asks players to rebuild their games.
+
+# Updating the framework or the compiler pack
+
+Every download is pinned in `backend/catalog.py` (`FRAMEWORK`, `DEPS`) with
+its SHA256, and a copy lives in the release **deps** of
+[Spyro-Recomp-Trilogy-Deps](https://github.com/leoncon99/Spyro-Recomp-Trilogy-Deps).
+After changing a framework commit or `TOOLCHAIN_VERSION`:
+
+1. Clear the SHA256 of the changed entries in `backend/catalog.py`.
+2. Run `.venv\Scripts\python.exe tools\mirror_deps.py ..\deps-mirror`. It
+   downloads all files from their original sources and prints the new hashes.
+3. Fill the printed hashes into `backend/catalog.py`.
+4. Upload the new files to the release **deps** (keep the old ones, so older
+   app versions keep working).
+5. Check the mirror: with `SPYRO_FORCE_MIRROR=1` the app skips the original
+   sources.
