@@ -1,17 +1,27 @@
-/* spyro_savestate_ui.cpp - Spyro Recomp Trilogy look for the save-state menu.
+/* spyro_savestate_ui.cpp - Spyro Recomp Trilogy look for the save-state menu
+ * (F7 / Select+R1) and the rewind strip (F8 / Select+R3).
  *
- * The runtime keeps input, slots and saving (F7 / Select+R1 opens the menu).
- * This file only paints the picture, in the colours and fonts of the app, at
- * the window's own pixel size. Needs the Spyro framework patch level 9
- * (psx_savestate_menu_set_painter).
+ * The runtime keeps input, snapshots and saving. This file only paints the
+ * pictures, in the colours and fonts of the app, at the window's own pixel
+ * size. Needs the Spyro framework patches (psx_savestate_menu_set_painter,
+ * psx_rewind_set_painter).
  */
 
 #include "psx_savestate_menu.h"
 #include "savestate.h"
 #ifndef SPYRO_SSUI_PREVIEW
 #include "host_keymap.h"
+#include "gpu.h"
 #include <SDL3/SDL.h>
 #endif
+
+/* Rewind strip (psx_rewind.h, framework patch level 11). */
+extern "C" {
+typedef const uint32_t *(*PsxRewindPainter)(int dirty, int selected, int count, int *w, int *h);
+void psx_rewind_set_painter(PsxRewindPainter painter);
+const uint32_t *psx_rewind_thumb(int i);
+uint32_t psx_rewind_tick(int i);
+}
 
 #define STBTT_STATIC
 #define STB_TRUETYPE_IMPLEMENTATION
@@ -366,7 +376,8 @@ std::string format_time(int64_t t64) {
 }
 
 /* Bilinear thumbnail inside a rounded box. */
-void draw_thumb(Canvas &c, const Slot &s, float x, float y, float w, float h, float r) {
+void draw_thumb(Canvas &c, const uint32_t *px, float x, float y, float w, float h, float r,
+                float dim = 0.0f) {
     const int x0 = std::max(0, (int)x), x1 = std::min(c.w, (int)std::ceil(x + w));
     const int y0 = std::max(0, (int)y), y1 = std::min(c.h, (int)std::ceil(y + h));
     const int tw = SAVESTATE_THUMB_W, th = SAVESTATE_THUMB_H;
@@ -378,11 +389,13 @@ void draw_thumb(Canvas &c, const Slot &s, float x, float y, float w, float h, fl
             const float v = std::clamp((j + 0.5f - y) / h * th - 0.5f, 0.0f, th - 1.001f);
             const int iu = (int)u, iv = (int)v;
             const float fu = u - iu, fv = v - iv;
-            const uint32_t p00 = s.px[iv * tw + iu], p10 = s.px[iv * tw + iu + 1];
-            const uint32_t p01 = s.px[(iv + 1) * tw + iu], p11 = s.px[(iv + 1) * tw + iu + 1];
+            const uint32_t p00 = px[iv * tw + iu], p10 = px[iv * tw + iu + 1];
+            const uint32_t p01 = px[(iv + 1) * tw + iu], p11 = px[(iv + 1) * tw + iu + 1];
             const uint32_t top = mix(p00 & 0xFFFFFF, p10 & 0xFFFFFF, fu);
             const uint32_t bot = mix(p01 & 0xFFFFFF, p11 & 0xFFFFFF, fu);
-            c.blend(i, j, mix(top, bot, fv), a);
+            uint32_t col = mix(top, bot, fv);
+            if (dim > 0.0f) col = mix(col, kTwilight, dim);
+            c.blend(i, j, col, a);
         }
 }
 
@@ -416,10 +429,10 @@ float pad_chip(Canvas &c, Pad b, float x, float cy, float h) {
 }
 
 /* D-pad with the vertical arms lit (choosing a slot is up / down). */
-float dpad_chip(Canvas &c, float x, float cy, float h) {
+float dpad_chip(Canvas &c, float x, float cy, float h, bool vertical = true) {
     const float t = h / 3.0f, y = cy - h * 0.5f, r = h * 0.08f;
-    fill_rrect(c, x, y + t, h, t, r, kWhite, 0.18f);
-    fill_rrect(c, x + t, y, t, h, r, kGold);
+    fill_rrect(c, x, y + t, h, t, r, vertical ? kWhite : kGold, vertical ? 0.18f : 1.0f);
+    fill_rrect(c, x + t, y, t, h, r, vertical ? kGold : kWhite, vertical ? 1.0f : 0.18f);
     fill_rrect(c, x + t, y + t, t, t, 0, kDusk);
     fill_rrect(c, x + t, y + t, t, t, 0, kWhite, 0.25f);
     return h;
@@ -435,11 +448,17 @@ float key_chip(Canvas &c, const char *label, float x, float cy, float h) {
 }
 
 /* An arrow key (fonts may lack arrow glyphs, so it is drawn). */
-float arrow_chip(Canvas &c, bool up, float x, float cy, float h) {
+enum class Arrow { Up, Down, Left, Right };
+
+float arrow_chip(Canvas &c, Arrow dir, float x, float cy, float h) {
     fill_rrect(c, x, cy - h * 0.5f, h, h, h * 0.25f, kWhite, 0.10f);
     const float mx = x + h * 0.5f, k = h * 0.22f;
-    if (up) fill_triangle(c, mx, cy - k, mx + k, cy + k * 0.7f, mx - k, cy + k * 0.7f, kText);
-    else fill_triangle(c, mx, cy + k, mx - k, cy - k * 0.7f, mx + k, cy - k * 0.7f, kText);
+    switch (dir) {
+    case Arrow::Up: fill_triangle(c, mx, cy - k, mx + k, cy + k * 0.7f, mx - k, cy + k * 0.7f, kText); break;
+    case Arrow::Down: fill_triangle(c, mx, cy + k, mx - k, cy - k * 0.7f, mx + k, cy - k * 0.7f, kText); break;
+    case Arrow::Left: fill_triangle(c, mx - k, cy, mx + k * 0.7f, cy - k, mx + k * 0.7f, cy + k, kText); break;
+    case Arrow::Right: fill_triangle(c, mx + k, cy, mx - k * 0.7f, cy + k, mx - k * 0.7f, cy - k, kText); break;
+    }
     return h;
 }
 
@@ -564,7 +583,7 @@ void paint(int selected, const char *unavailable, bool pad) {
         }
         const float th = row_h - 8 * u, tw = th * 4.0f / 3.0f;
         const float tx = left + 6 * u, ty = y + 4 * u;
-        if (s.thumb) draw_thumb(c, s, tx, ty, tw, th, 6 * u);
+        if (s.thumb) draw_thumb(c, s.px.data(), tx, ty, tw, th, 6 * u);
         else fill_rrect(c, tx, ty, tw, th, 6 * u, s.used ? kDusk2 : kTwilight, s.used ? 1.0f : 0.7f);
         const float fs = std::min(19 * u, row_h * 0.50f);
         const float base = y + row_h * 0.5f + fs * 0.35f;
@@ -594,7 +613,7 @@ void paint(int selected, const char *unavailable, bool pad) {
         }
         const float px0 = dx + (dw - pw) * 0.5f, py0 = top + pad;
         if (s.thumb) {
-            draw_thumb(c, s, px0, py0, pw, ph, 14 * u);
+            draw_thumb(c, s.px.data(), px0, py0, pw, ph, 14 * u);
         } else {
             fill_rrect(c, px0, py0, pw, ph, 14 * u, kTwilight);
             const char *msg = s.used ? tr("No picture", "Kein Bild") : tr("Free slot", "Freier Slot");
@@ -643,8 +662,8 @@ void paint(int selected, const char *unavailable, bool pad) {
         x += pad_chip(c, Pad::Circle, x, fy, bs);
         label(tr("Back", "Zurück"), false);
     } else {
-        x += arrow_chip(c, true, x, fy, bs) + g;
-        x += arrow_chip(c, false, x, fy, bs);
+        x += arrow_chip(c, Arrow::Up, x, fy, bs) + g;
+        x += arrow_chip(c, Arrow::Down, x, fy, bs);
         label(tr("Choose slot", "Slot wählen"), false);
         x += key_chip(c, "Enter", x, fy, bs);
         label(tr("Load", "Laden"), no_load);
@@ -694,6 +713,169 @@ extern "C" const uint32_t *spyro_savestate_painter(int dirty, int selected, cons
     return g_canvas.px.data();
 }
 
+/* ------------------------------------------------------------ rewind strip */
+Canvas g_rw_canvas;
+int g_rw_last_sel = -1, g_rw_last_count = -1;
+bool g_rw_last_pad = false;
+
+bool pal_timing() {
+#ifndef SPYRO_SSUI_PREVIEW
+    GpuDisplayInfo di{};
+    gpu_get_display_info(&di);
+    return di.screen_height > 256;
+#else
+    return std::getenv("SSUI_PAL") != nullptr;
+#endif
+}
+
+void paint_rewind(int selected, int count, bool pad) {
+    Canvas &c = g_rw_canvas;
+    const float W = (float)c.w, H = (float)c.h;
+    int win_w, win_h;
+    window_size(&win_w, &win_h);
+    const float u = std::min(W / 1280.0f, (float)win_h / 720.0f);
+
+    for (int j = 0; j < c.h; j++) {
+        const uint32_t row = 0xFF000000u | mix(kDusk, kTwilight, (float)j / H);
+        for (int i = 0; i < c.w; i++) c.px[(size_t)j * c.w + i] = row;
+    }
+    for (int j = 0; j < std::max(1, (int)(2 * u)); j++)
+        for (int i = 0; i < c.w; i++) c.blend(i, j, kDusk2, 1.0f);
+
+    const float margin = 56 * u;
+    const float content_w = std::min(W - 2 * margin, 1400 * u);
+    const float left = (W - content_w) * 0.5f;
+
+    /* Header: title, how far back the chosen moment is, open / close key. */
+    const float hy = 46 * u;
+    float tx = draw_text(c, g_display, 28 * u, left, hy, tr("Rewind", "Zurückspulen"), kText);
+    if (count > 0) {
+        const uint32_t last = psx_rewind_tick(count - 1), here = psx_rewind_tick(selected);
+        const float secs = (float)(last - here) / (pal_timing() ? 50.0f : 59.94f);
+        char back[64];
+        if (selected == count - 1) std::snprintf(back, sizeof(back), "%s", tr("Latest moment", "Neuester Moment"));
+        else if (german()) std::snprintf(back, sizeof(back), "%.1f s zurück", secs);
+        else std::snprintf(back, sizeof(back), "%.1f s back", secs);
+        if (german()) for (char *p = back; *p; ++p) if (*p == '.') *p = ',';
+        tx = draw_text(c, g_body, 17 * u, tx + 18 * u, hy - 1 * u, back, kGold);
+        char pos[48];
+        std::snprintf(pos, sizeof(pos), german() ? "%d von %d" : "%d of %d", selected + 1, count);
+        draw_text(c, g_body, 15 * u, tx + 14 * u, hy - 1 * u, pos, kFaint);
+    }
+    {
+        const float h = 26 * u, cy = hy - 9 * u, ls = 16 * u;
+        char key[32] = "F8";
+#ifndef SPYRO_SSUI_PREVIEW
+        host_keymap_label(HOST_KEYMAP_REWIND, key, sizeof(key));
+        if (!key[0]) std::snprintf(key, sizeof(key), "F8");
+#endif
+        const char *close = tr("Open and close", "Öffnen und schließen");
+        auto chip_w = [&](const char *l) { return std::max(h, text_width(g_display, h * 0.54f, l) + h * 0.58f); };
+        const float w = pad ? chip_w("Select") + chip_w("R3") + 5 * u : chip_w(key);
+        float x = left + content_w - w - text_width(g_body, ls, close) - 8 * u;
+        if (pad) {
+            x += key_chip(c, "Select", x, cy, h) + 5 * u;
+            x += key_chip(c, "R3", x, cy, h);
+        } else {
+            x += key_chip(c, key, x, cy, h);
+        }
+        draw_text(c, g_body, ls, x + 8 * u, cy + ls * 0.36f, close, kMist);
+    }
+
+    /* Film strip: the chosen moment large in the middle, the others beside it. */
+    const float fy = H - 34 * u;
+    const float top = hy + 22 * u, bottom = fy - 26 * u;
+    if (count <= 0) {
+        const char *msg = tr("Nothing recorded yet. Play on for a moment.",
+                             "Noch nichts aufgezeichnet. Spiel kurz weiter.");
+        const float fs = 18 * u;
+        draw_text(c, g_body, fs, (W - text_width(g_body, fs, msg)) * 0.5f, (top + bottom) * 0.5f, msg, kFaint);
+    } else {
+        const float sel_h = bottom - top, sel_w = sel_h * 4.0f / 3.0f;
+        const float th = sel_h * 0.78f, tw = th * 4.0f / 3.0f, gap = 14 * u;
+        const float cx = W * 0.5f, cy = (top + bottom) * 0.5f;
+        for (int i = 0; i < count; i++) {
+            const int d = i - selected;
+            float x;
+            if (d == 0) x = cx - sel_w * 0.5f;
+            else if (d < 0) x = cx - sel_w * 0.5f + d * (tw + gap);
+            else x = cx + sel_w * 0.5f + gap + (d - 1) * (tw + gap);
+            const float w = d == 0 ? sel_w : tw, h = d == 0 ? sel_h : th;
+            if (x + w < 0 || x > W) continue;
+            const uint32_t *px = psx_rewind_thumb(i);
+            if (!px) continue;
+            const float y = cy - h * 0.5f, r = (d == 0 ? 12 : 8) * u;
+            if (d == 0) glow_rrect(c, x, y, w, h, r, 16 * u, kGold, 0.22f);
+            draw_thumb(c, px, x, y, w, h, r, d == 0 ? 0.0f : 0.45f);
+            if (d == 0) stroke_rrect(c, x, y, w, h, r, 2.5f * u, kGold);
+        }
+        /* Soft fade towards the screen edges. */
+        const float fade = 160 * u;
+        for (int i = 0; i < (int)fade && i < c.w / 2; i++) {
+            const float a = 1.0f - (float)i / fade;
+            for (int j = (int)top - 2; j < (int)bottom + 2 && j < c.h; j++) {
+                if (j < 0) continue;
+                const uint32_t bg = mix(kDusk, kTwilight, (float)j / H);
+                c.blend(i, j, bg, a * a);
+                c.blend(c.w - 1 - i, j, bg, a * a);
+            }
+        }
+    }
+
+    /* Footer: what each button does, for the device used last. */
+    const float bs = 24 * u, ls = 16 * u, g = 5 * u;
+    float x = left;
+    auto label = [&](const char *text, bool dim) {
+        x = draw_text(c, g_body, ls, x + 8 * u, fy + ls * 0.36f, text, dim ? kFaint : kMist) + 22 * u;
+    };
+    if (pad) {
+        x += dpad_chip(c, x, fy, bs, false);
+        label(tr("Choose moment", "Moment wählen"), count <= 0);
+        x += pad_chip(c, Pad::A, x, fy, bs) + g;
+        x += pad_chip(c, Pad::Cross, x, fy, bs);
+        label(tr("Load", "Laden"), count <= 0);
+        x += pad_chip(c, Pad::B, x, fy, bs) + g;
+        x += pad_chip(c, Pad::Circle, x, fy, bs);
+        label(tr("Close", "Schließen"), false);
+    } else {
+        x += arrow_chip(c, Arrow::Left, x, fy, bs) + g;
+        x += arrow_chip(c, Arrow::Right, x, fy, bs);
+        label(tr("Choose moment", "Moment wählen"), count <= 0);
+        x += key_chip(c, "Enter", x, fy, bs);
+        label(tr("Load", "Laden"), count <= 0);
+        x += key_chip(c, "Esc", x, fy, bs);
+        label(tr("Close", "Schließen"), false);
+    }
+}
+
+extern "C" const uint32_t *spyro_rewind_painter(int dirty, int selected, int count, int *out_w,
+                                                int *out_h) {
+    load_fonts();
+    if (!g_display.ok || !g_body.ok || !g_bold.ok) return nullptr; /* built-in strip */
+    if (count < 0) count = 0;
+    if (selected < 0 || selected >= count) selected = count > 0 ? count - 1 : 0;
+    int ww, wh;
+    window_size(&ww, &wh);
+    const int w = ww, h = std::max(140, (int)std::lround(wh * 0.34f));
+    const bool pad = sample_pad_mode();
+    const bool resized = w != g_rw_canvas.w || h != g_rw_canvas.h;
+    if (dirty || resized || g_rw_canvas.px.empty() || selected != g_rw_last_sel ||
+        count != g_rw_last_count || pad != g_rw_last_pad) {
+        if (resized) {
+            g_rw_canvas.w = w;
+            g_rw_canvas.h = h;
+            g_rw_canvas.px.assign((size_t)w * h, 0xFF000000u);
+        }
+        paint_rewind(selected, count, pad);
+        g_rw_last_sel = selected;
+        g_rw_last_count = count;
+        g_rw_last_pad = pad;
+    }
+    *out_w = g_rw_canvas.w;
+    *out_h = g_rw_canvas.h;
+    return g_rw_canvas.px.data();
+}
+
 } // namespace
 
 #ifndef SPYRO_SSUI_PREVIEW
@@ -708,13 +890,17 @@ void spyro_savestate_ui_install(const char *assets_dir) {
         if (!(g_display.ok && g_body.ok && g_bold.ok)) g_fonts_tried = false;
     }
     psx_savestate_menu_set_painter(spyro_savestate_painter);
+    psx_rewind_set_painter(spyro_rewind_painter);
 }
 
 namespace {
 /* Also active before (or without) the in-game menu; fonts then come from
  * <exe>/assets/spyro via SDL_GetBasePath. */
 struct Install {
-    Install() { psx_savestate_menu_set_painter(spyro_savestate_painter); }
+    Install() {
+        psx_savestate_menu_set_painter(spyro_savestate_painter);
+        psx_rewind_set_painter(spyro_rewind_painter);
+    }
 } g_install;
 }  // namespace
 #endif

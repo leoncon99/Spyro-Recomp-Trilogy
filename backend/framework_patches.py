@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-10"
+PATCH_LEVEL = "spyro-patches-11"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -443,6 +443,90 @@ void psx_savestate_menu_set_state(int open, int selected_slot)
     (_MAIN, '''            if (!end || *end != '\\0' || parsed < 0 || parsed >= SAVESTATE_SLOTS) {''',
      '''            if (!end || *end != '\\0' || parsed < 0 ||
                 (parsed >= SAVESTATE_SLOTS && parsed != SAVESTATE_RESUME_SLOT)) {'''),
+]
+
+# Level 11: the game may paint the rewind strip (F8 / Select+R3) itself, at
+# the window's pixel size (spyro_savestate_ui.cpp). The renderers then show it
+# 1:1 at the bottom instead of stretching a 640x176 picture.
+_RW_H = "psxrecomp/runtime/include/psx_rewind.h"
+_RW_C = "psxrecomp/runtime/src/psx_rewind.c"
+PATCHES += [
+    (_RW_H, '''float psx_rewind_slide(void);''',
+     '''float psx_rewind_slide(void);
+/* Spyro Recomp Trilogy: a game may paint the rewind strip itself. Called every
+ * frame while it shows (dirty = selection or snapshots changed); returns opaque
+ * ARGB pixels at window pixel size, or NULL for the built-in strip. */
+typedef const uint32_t *(*PsxRewindPainter)(int dirty, int selected, int count, int *w, int *h);
+void psx_rewind_set_painter(PsxRewindPainter painter);
+/* 1 while the strip comes from the painter (shown 1:1, not stretched). */
+int psx_rewind_overlay_native(void);
+/* Snapshot i (0 = oldest): its 128x96 thumbnail and its frame number. */
+const uint32_t *psx_rewind_thumb(int i);
+uint32_t psx_rewind_tick(int i);'''),
+    (_RW_C, '''float psx_rewind_slide(void) { return 0.f; }''',
+     '''float psx_rewind_slide(void) { return 0.f; }
+void psx_rewind_set_painter(PsxRewindPainter painter) { (void)painter; }
+int psx_rewind_overlay_native(void) { return 0; }
+const uint32_t *psx_rewind_thumb(int i) { (void)i; return NULL; }
+uint32_t psx_rewind_tick(int i) { (void)i; return 0; }'''),
+    (_RW_C, '''static void rasterize_panel(void)
+{
+    uint32_t *d = s_panel;''',
+     '''static PsxRewindPainter s_rw_painter;
+static int s_rw_native;
+
+void psx_rewind_set_painter(PsxRewindPainter painter)
+{
+    s_rw_painter = painter;
+    s_panel_dirty = 1;
+}
+
+int psx_rewind_overlay_native(void) { return s_rw_native; }
+
+const uint32_t *psx_rewind_thumb(int i)
+{
+    return (i >= 0 && (uint32_t)i < s_count) ? s_thumbs[i].px : NULL;
+}
+
+uint32_t psx_rewind_tick(int i)
+{
+    return (i >= 0 && (uint32_t)i < s_count) ? s_ticks[i] : 0;
+}
+
+static void rasterize_panel(void)
+{
+    uint32_t *d = s_panel;'''),
+    (_RW_C, '''    if (s_panel_dirty)
+        rasterize_panel();
+    if (pixels) *pixels = s_panel;
+    if (w) *w = RW_PANEL_W;''',
+     '''    if (s_rw_painter) {
+        int pw = 0, ph = 0;
+        const uint32_t *painted = s_rw_painter(s_panel_dirty, s_sel, (int)s_count, &pw, &ph);
+        if (painted && pw > 0 && ph > 0) {
+            s_panel_dirty = 0;
+            s_rw_native = 1;
+            if (pixels) *pixels = painted;
+            if (w) *w = pw;
+            if (h) *h = ph;
+            return 1;
+        }
+    }
+    s_rw_native = 0;
+    if (s_panel_dirty)
+        rasterize_panel();
+    if (pixels) *pixels = s_panel;
+    if (w) *w = RW_PANEL_W;'''),
+    ("psxrecomp/runtime/src/gpu_gl_renderer.c", '''                if (dh < 8) dh = oh;''',
+     '''                if (dh < 8) dh = oh;
+                if (psx_rewind_overlay_native()) {  /* Spyro Recomp Trilogy */
+                    dw = ow < ww ? ow : ww;
+                    dh = oh;
+                }'''),
+    ("psxrecomp/runtime/src/host_osd.c", '''            if (dh < 8) dh = h;''',
+     '''            if (dh < 8) dh = h;
+            if (psx_rewind_overlay_native() && w > 0)  /* Spyro Recomp Trilogy */
+                dh = (h * lw) / w;'''),
 ]
 
 def apply(root: Path) -> None:
