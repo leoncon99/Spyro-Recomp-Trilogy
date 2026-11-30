@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-12"
+PATCH_LEVEL = "spyro-patches-13"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -563,6 +563,61 @@ PATCHES += [
             /* Spyro Recomp Trilogy: the menu's choice wins over an earlier F6. */
 ''' + _setenv("            ", '"PSX_SCANLINES"', 'value ? "1" : "0"') + '''
             break;'''),
+]
+
+# Level 13: what the player switches with hotkeys is kept like a setting, so
+# the app shows it too: F (frame-rate display) goes to the file the app names
+# in PSX_SPYRO_FPS_FILE, F6 (scanlines) and Numpad +/- (volume) go to
+# settings.toml, as the in-game menu already does.
+PATCHES += [
+    (_MAIN, '''static void fps_telemetry_toggle(void) {''',
+     '''/* Spyro Recomp Trilogy: hotkey changes are kept like the app's settings. */
+static void spyro_keep_player_setting(const char *key, const char *value);
+static void spyro_keep_volume(int percent);
+static void spyro_keep_fps_display(int on) {
+    const char *path = std::getenv("PSX_SPYRO_FPS_FILE");
+    if (!path || !*path) return;
+    if (FILE *f = std::fopen(path, "wb")) {
+        std::fputs(on ? "1\\n" : "0\\n", f);
+        std::fclose(f);
+    }
+}
+
+static void fps_telemetry_toggle(void) {'''),
+    (_MAIN, '''    /* Spyro Recomp Trilogy: a settings restart keeps the display as left. */''',
+     '''    spyro_keep_fps_display(enabled);
+    /* Spyro Recomp Trilogy: a settings restart keeps the display as left. */'''),
+    (_MAIN, '''                /* Spyro Recomp Trilogy: a settings restart keeps F6's choice. */''',
+     '''                spyro_keep_player_setting("video.scanlines", g_video_scanlines ? "true" : "false");
+                /* Spyro Recomp Trilogy: a settings restart keeps F6's choice. */'''),
+    (_MAIN, '''                host_volume_adjust(+5);''',
+     '''                spyro_keep_volume(host_volume_adjust(+5));'''),
+    (_MAIN, '''                host_volume_adjust(-5);''',
+     '''                spyro_keep_volume(host_volume_adjust(-5));'''),
+    (_MAIN, '''static std::filesystem::path g_overlay_settings_path;  /* settings.toml */''',
+     '''static std::filesystem::path g_overlay_settings_path;  /* settings.toml */
+
+/* Spyro Recomp Trilogy: write one hotkey change into settings.toml. */
+static void spyro_keep_player_setting(const char *key, const char *value) {
+    if (g_overlay_settings_path.empty() || psx_netplay_active()) return;
+    try {
+        PSXRecompV4::UserSettings us = PSXRecompV4::load_user_settings(g_overlay_settings_path);
+        us.extra_player_settings[key] = value;
+        (void)PSXRecompV4::save_user_settings(g_overlay_settings_path, us);
+    } catch (...) {
+    }
+}
+
+static void spyro_keep_volume(int percent) {
+    if (g_overlay_settings_path.empty() || psx_netplay_active()) return;
+    try {
+        PSXRecompV4::UserSettings us = PSXRecompV4::load_user_settings(g_overlay_settings_path);
+        us.volume = percent;
+        us.has_volume = true;
+        (void)PSXRecompV4::save_user_settings(g_overlay_settings_path, us);
+    } catch (...) {
+    }
+}'''),
 ]
 
 def apply(root: Path) -> None:

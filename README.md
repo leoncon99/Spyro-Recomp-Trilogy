@@ -103,11 +103,14 @@ app (Settings → Controls). On top of that, the games know these shortcuts:
 | Fast forward on / off | F9 | – |
 | Fullscreen on / off | Alt+Enter or Ctrl+F | – |
 | Scanlines on / off | F6 | – |
-| Frame rate display on / off (always on: Settings → Assists) | F | – |
+| Frame rate display on / off | F | – |
 | Volume up / down | Numpad + / Numpad − | – |
 | Controller "Analog" button | F3 | – |
 | Swap controller 1 to port 2 and back | Ctrl+F6 | – |
 | Capture the mouse (not used by Spyro) | Ctrl+F10 | – |
+
+What you switch with F, F6 and the volume keys is remembered: the app's
+settings show it too, and the next start uses it.
 
 In the save-state menu: arrows / D-pad choose a slot (keys 1–9, 0, - and =
 jump to slots 1–12), Enter / ✕ loads, Shift+Enter / □ saves, Esc / ○ goes

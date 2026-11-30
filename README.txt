@@ -46,11 +46,14 @@ Keys in the game
   Fast forward on / off:     F9
   Fullscreen on / off:       Alt+Enter  or  Ctrl+F
   Scanlines on / off:        F6
-  Frame rate display:        F  (always on: Settings > Assists)
+  Frame rate display:        F
   Volume up / down:          Numpad +  /  Numpad -
   Controller "Analog" button: F3
   Swap controller 1 to port 2 and back: Ctrl+F6
   Capture the mouse (not used by Spyro): Ctrl+F10
+
+  What you switch with F, F6 and the volume keys is remembered: the app's
+  settings show it too, and the next start uses it.
 
 Replays: PSXRecomp can save each session as a replay file in the game's
 saves\replays folder. This is off; switch it on in Settings > Assists.

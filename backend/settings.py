@@ -78,15 +78,16 @@ SCHEMA += [
 ]
 # Replays: PSXRecomp records every session as a .psxrpl file and says so on
 # start. The app can not play them, so they are off unless switched on.
-# Frame-rate display: an app setting (@app), handed to the game at launch.
+# Frame-rate display: an app setting (@app) kept in its own small file, which
+# the game also writes when the player presses F (PSX_SPYRO_FPS_FILE).
 SCHEMA += [
     {"id": "record_replays", "section": "@mod",
      "mod": ("psx.integration.playable-replays", "playable-replays"),
      "kind": "bool", "default": False, "label": "Record replays", "group": "assist",
      "help": "Saves each session as a replay file in the game's saves\\replays folder."},
-    {"id": "show_fps", "section": "@app", "kind": "bool", "default": False,
+    {"id": "show_fps", "section": "@app", "file": "fps_display", "kind": "bool", "default": False,
      "label": "Show frame rate", "group": "assist",
-     "help": "Shows the frame rate in the corner. F switches it during play."},
+     "help": "Shows the frame rate in the corner. F in the game switches it - and this switch with it."},
 ]
 SCHEMA_BY_ID = {s["id"]: s for s in SCHEMA}
 
@@ -169,7 +170,17 @@ def _app_load(game: Game) -> dict:
         return {}
 
 
+def app_file(game: Game, setting_id: str) -> Path:
+    from .builder import game_root
+    return game_root(game) / SCHEMA_BY_ID[setting_id]["file"]
+
+
 def _app_set(game: Game, key: str, value: Any) -> None:
+    if "file" in SCHEMA_BY_ID.get(key, {}):
+        f = app_file(game, key)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("1\n" if value else "0\n", encoding="utf-8")
+        return
     d = _app_load(game)
     d[key] = value
     p = _app_path(game)
@@ -179,6 +190,11 @@ def _app_set(game: Game, key: str, value: Any) -> None:
 
 def app_value(game: Game, setting_id: str) -> Any:
     s = SCHEMA_BY_ID[setting_id]
+    if "file" in s:
+        try:
+            return app_file(game, setting_id).read_text(encoding="utf-8").strip() == "1"
+        except OSError:
+            pass
     return _app_load(game).get(setting_id, s["default"])
 
 

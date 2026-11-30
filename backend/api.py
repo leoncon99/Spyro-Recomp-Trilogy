@@ -144,7 +144,8 @@ class Api:
         saves = builder.saves_dir(g)
         saves.mkdir(parents=True, exist_ok=True)
         settings.ensure_mod_defaults(g)          # e.g. replays stay off unless switched on
-        extra = {"PSX_FPS_TELEMETRY": "1"} if settings.app_value(g, "show_fps") else {}
+        extra = {"PSX_FPS_TELEMETRY": "1" if settings.app_value(g, "show_fps") else "0",
+                 "PSX_SPYRO_FPS_FILE": str(settings.app_file(g, "show_fps"))}   # F in the game writes it
         self._spawn(game_id, [str(exe), "--no-launcher", "--memcard-dir", str(saves)], exe.parent,
                     bring_back=True, extra_env=extra)
         return {"ok": True}
@@ -241,7 +242,8 @@ class Api:
             flags = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
         env = dict(os.environ)
         env["SPYRO_LANG"] = str(self.get_prefs().get("lang") or "")   # in-game menu language
-        env.pop("PSX_FPS_TELEMETRY", None)
+        for k in ("PSX_FPS_TELEMETRY", "PSX_SPYRO_FPS_FILE", "PSX_SCANLINES"):
+            env.pop(k, None)
         env.update(extra_env or {})
         with self._lock:
             proc = subprocess.Popen(argv, cwd=cwd, creationflags=flags, env=env,
