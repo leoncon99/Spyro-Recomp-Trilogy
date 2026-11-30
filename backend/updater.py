@@ -219,7 +219,8 @@ def extract_app(blob: bytes, dest: Path) -> str:
 
 # Waits for the app to exit, swaps the folder (rename old aside, copy new in),
 # moves back everything the player added to the app folder (anything the new
-# package does not have, e.g. a "disc" folder), starts the new version. On
+# package does not have and the old one did not list in app-files.txt, e.g. a
+# "disc" folder), starts the new version. On
 # failure (also if the new version won't start) it puts the player's files
 # back, restores the old folder and starts it. Nothing of the player's is
 # deleted: a folder that still holds such files is set aside, not removed.
@@ -247,10 +248,18 @@ try {
     if ($moved) {
         Copy-Item -LiteralPath $Src -Destination $Dst -Recurse -Force
         Say "installed into fresh folder"
-        # Bring back what the player put into the app folder.
+        # Bring back what the player put into the app folder. Files the old
+        # version lists as its own (app-files.txt) are app files, not the
+        # player's: a newer version that dropped them leaves them out.
+        $appFiles = @()
+        $listed = Join-Path $old "app-files.txt"
+        if (Test-Path -LiteralPath $listed) {
+            $appFiles = @(Get-Content -LiteralPath $listed | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        }
         foreach ($item in @(Get-ChildItem -LiteralPath $old -Force)) {
             $target = Join-Path $Dst $item.Name
             if (Test-Path -LiteralPath $target) { continue }
+            if ($appFiles -contains $item.Name) { Say "dropped old app file $($item.Name)"; continue }
             try {
                 Move-Item -LiteralPath $item.FullName -Destination $target
                 $keptNames += $item.Name

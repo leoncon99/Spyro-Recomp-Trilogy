@@ -72,6 +72,12 @@ $config = @"
 </configuration>
 "@
 Set-Content -Path "dist\Spyro Recomp Trilogy\Spyro Recomp Trilogy.exe.config" -Value $config -Encoding utf8
+# List of the app's own top-level files: the updater of THIS version uses it
+# later to tell app files (dropped if a newer version no longer has them)
+# from files the player added to the folder (always kept).
+$appDir = "dist\Spyro Recomp Trilogy"
+$names = @(Get-ChildItem -LiteralPath $appDir -Force | ForEach-Object { $_.Name }) + "app-files.txt"
+Set-Content -Path "$appDir\app-files.txt" -Value ($names | Sort-Object -Unique) -Encoding utf8
 $zip = "dist\SpyroRecompTrilogy-$version.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path "dist\Spyro Recomp Trilogy" -DestinationPath $zip
