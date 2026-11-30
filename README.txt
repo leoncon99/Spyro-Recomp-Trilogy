@@ -1,5 +1,5 @@
 Spyro Recomp Trilogy - native PC ports of the PlayStation Spyro games
-==============================================================
+=====================================================================
 
 This program builds native PC games from YOUR OWN Spyro discs and launches
 them. It contains no game data and does not download any.
@@ -61,11 +61,13 @@ Updates
 The app checks for new versions on start (switch: "Automatically on start"
 at the bottom of the library). "Update" downloads and installs the new
 version and restarts the app. Saves, settings and built games are kept.
+Some updates change the games themselves: the library then shows "Update
+available - rebuild" on the game; rebuilding keeps your saves.
 
 Locations
 ---------
   Everything lives in  %LOCALAPPDATA%\SpyroRecompTrilogy
-  Saves:               ...\games\<game>\saves
+  Saves:               ...\games\<game>\saves  (memory cards and save states)
   Build log:           ...\games\<game>\build.log
 
 Technology

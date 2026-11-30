@@ -43,15 +43,17 @@ no prebuilt games** – everything is created on your PC from your images.
 
 ## Screenshots
 
+**In the app**
+
 | Setup | Building |
-|---|---|
-| ![Choosing disc images (PAL and NTSC side by side)](docs/screenshots/setup.png) | ![Building the games](docs/screenshots/building.png) |
+|:---:|:---:|
+| <img src="docs/screenshots/setup.png" alt="Choosing disc images (PAL and NTSC side by side)" width="420"> | <img src="docs/screenshots/building.png" alt="Building the games" width="420"> |
 
-| In-game menu | Save states |
-|---|---|
-| ![In-game menu](docs/screenshots/ingame-menu.png) | ![Save-state menu with twelve slots](docs/screenshots/save-states.png) |
+**In the game**
 
-![Rewind film strip at the bottom of the game](docs/screenshots/rewind.png)
+| In-game menu | Save states | Rewind |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/ingame-menu.png" alt="In-game menu" width="280"> | <img src="docs/screenshots/save-states.png" alt="Save-state menu with twelve slots" width="280"> | <img src="docs/screenshots/rewind.png" alt="Rewind film strip at the bottom of the game" width="280"> |
 
 ## Supported discs
 
@@ -134,7 +136,7 @@ powershell -ExecutionPolicy Bypass -File .\package.ps1 -RunOnly  # run directly
 | `backend/` | Disc checks, build pipeline, settings, controls, framework patches |
 | `ui/` | User interface (HTML/CSS/JS), translations, fonts |
 | `kits/spyro1…3`, `kits/*-ntsc*` | Per-version project files (PAL / NTSC, without generated code), in-game menu, fixes |
-| `kits/common/` | Shared source of the in-game menu (`spyro_menu*.cpp`) and the optional features |
+| `kits/common/` | Shared source: in-game menu (`spyro_menu*.cpp`), save-state menu and rewind strip (`spyro_savestate_ui.cpp`), optional features |
 | `docs/` | Screenshots, release notes for the maintainer (`RELEASING.md`) |
 
 ## Licences and notes
