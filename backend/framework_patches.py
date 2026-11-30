@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-6"
+PATCH_LEVEL = "spyro-patches-8"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -327,6 +327,44 @@ PATCHES += [
     (_MAIN, _L6_GET_OLD, _L6_GET_NEW),
     (_MAIN, _L6_SET_OLD, _L6_SET_NEW),
     (_MAIN, _L6_SVC_OLD, _L6_SVC_NEW),
+]
+
+# Level 8: "Hide black borders". The NTSC Spyro games draw only the middle
+# rows of their 240-line picture; g_psx_display_crop_rows (set by the game's
+# spyro_crop.c) drops that many rows at the top and bottom of the displayed
+# 15-bit picture, which the 4:3 presentation then stretches to full height.
+# The in-game menu row is session id 101, answered by spyro_menu.cpp.
+_GPU = "psxrecomp/runtime/src/gpu.c"
+PATCHES += [
+    (_GPU, '''void gpu_get_display_info(GpuDisplayInfo* out) {
+    out->display_x = display_area_x;''',
+     '''/* Spyro Recomp Trilogy: rows hidden at the top and bottom of the picture. */
+int g_psx_display_crop_rows = 0;
+
+void gpu_get_display_info(GpuDisplayInfo* out) {
+    out->display_x = display_area_x;'''),
+    (_GPU, '''    out->width  = w;
+    out->height = h;
+    out->screen_height = screen_h;''',
+     '''    if (!out->depth24 && g_psx_display_crop_rows > 0) {
+        uint32_t c = (uint32_t)g_psx_display_crop_rows * (vres ? 2u : 1u);
+        if (h > 4u * c) {               /* Spyro Recomp Trilogy: hide black borders */
+            out->display_y += c;
+            h -= 2u * c;
+            screen_h = h;
+        }
+    }
+    out->width  = w;
+    out->height = h;
+    out->screen_height = screen_h;'''),
+    (_PSXPROV, '''    {"display.dithering", "Display", "Dithering",''',
+     '''    {"display.crop_borders", "Display", "Hide black borders",
+     "Hides the thin black bars at the top and bottom and fills 4:3, like a CRT did.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"display.dithering", "Display", "Dithering",'''),
+    (_PSXPROV, '''        {"display.dithering", PSX_MENU_SESSION_DITHERING},''',
+     '''        {"display.crop_borders", 101},  /* answered by the game (Spyro Recomp Trilogy) */
+        {"display.dithering", PSX_MENU_SESSION_DITHERING},'''),
 ]
 
 def apply(root: Path) -> None:

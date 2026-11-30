@@ -231,6 +231,8 @@ const STRINGS = {
     "set.smoothing.help": "Wie das Bild auf deinen Bildschirm skaliert wird. Scharf behält die originalen harten Pixelkanten.",
     "set.smoothing.false": "Scharf (originale Pixel)",
     "set.smoothing.true": "Weich",
+    "set.crop_borders": "Schwarze Ränder ausblenden",
+    "set.crop_borders.help": "Die NTSC-Versionen lassen oben und unten schmale schwarze Balken (auf alten Fernsehern unsichtbar). Das blendet sie aus und streckt das Bild leicht in die Höhe, wie ein Röhrenfernseher.",
     "set.dithering": "Dithering",
     "set.dithering.help": "Das feine Punktmuster der Konsole, das Farbverläufe glättet. Aus zeigt echte Farben.",
     "set.dithering.on": "Original (wie die Konsole)",

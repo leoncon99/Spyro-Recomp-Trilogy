@@ -420,6 +420,7 @@ function renderSettings(values) {
   box.innerHTML = "";
   let group = null;
   for (const s of S.state.settings_schema) {
+    if (!(s.id in values)) continue;   /* not offered for this game */
     if (s.group !== group) { group = s.group; box.append(h(`<h3>${esc(tt("grp." + group, {}, group))}</h3>`)); }
     const v = values[s.id];
     const fid = "set-" + s.id;

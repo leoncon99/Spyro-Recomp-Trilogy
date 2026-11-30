@@ -11,7 +11,7 @@ from typing import Any, Optional
 from . import builder, controls, discs, settings, tools, updater
 from .catalog import EDITIONS as GAMES, EDITIONS_BY_ID as GAMES_BY_ID, GAME_IDS, KIT_STAMP
 
-VERSION = "0.7.1"
+VERSION = "0.7.2"
 
 
 class Api:
@@ -166,8 +166,10 @@ class Api:
         src = settings.get_all(GAMES_BY_ID[game_id])
         for g in GAMES:
             if g.id != game_id and builder.product_exe(g).exists():
+                offered = settings.get_all(g)
                 for k, v in src.items():
-                    settings.set_value(g, k, v)
+                    if k in offered:
+                        settings.set_value(g, k, v)
         return True
 
     def get_controls(self, game_id: str) -> dict:

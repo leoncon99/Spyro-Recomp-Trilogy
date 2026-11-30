@@ -63,7 +63,69 @@ SCHEMA: list[dict[str, Any]] = [
     {"id": "volume", "section": "audio", "key": "volume", "kind": "int", "min": 0, "max": 100, "step": 5,
      "default": 100, "label": "Volume", "group": "sound", "help": ""},
 ]
+# Optional enhancements. They are runtime mod features (mods/state.toml next to
+# the game), default off, offered only where the game's kit ships them.
+SCHEMA += [
+    {"id": "crop_borders", "section": "@mod", "mod": ("spyro.crop-borders", "crop-borders"),
+     "regions": ("NTSC",), "kind": "bool", "default": False,
+     "label": "Hide black borders", "group": "graphics",
+     "help": "The NTSC versions leave thin black bars at the top and bottom (hidden on old TVs). "
+             "This hides them and stretches the picture slightly in height to fill 4:3, like a CRT did."},
+]
 SCHEMA_BY_ID = {s["id"]: s for s in SCHEMA}
+
+
+def _offered(s: dict, game: Game) -> bool:
+    return ("games" not in s or game.game in s["games"]) and \
+           ("regions" not in s or game.region in s["regions"])
+
+
+# ------------------------------------------------------------------ mod state
+def _mods_path(game: Game) -> Path:
+    from .builder import product_dir
+    return product_dir(game) / "mods" / "state.toml"
+
+
+def _mods_load(game: Game) -> tomlkit.TOMLDocument:
+    p = _mods_path(game)
+    if p.exists():
+        try:
+            return tomlkit.parse(p.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            pass
+    doc = tomlkit.document()
+    doc["format_version"] = 2
+    return doc
+
+
+def _mod_get(game: Game, s: dict) -> bool:
+    pkg, feat = s["mod"]
+    for f in _mods_load(game).get("feature", []):
+        if f.get("package_id") == pkg and f.get("id") == feat:
+            return bool(f.get("enabled", s["default"]))
+    return bool(s["default"])
+
+
+def _mod_set(game: Game, s: dict, on: bool) -> None:
+    pkg, feat = s["mod"]
+    doc = _mods_load(game)
+    feats = doc.get("feature")
+    if feats is None:
+        feats = tomlkit.aot()
+        doc["feature"] = feats
+    for f in feats:
+        if f.get("package_id") == pkg and f.get("id") == feat:
+            f["enabled"] = on
+            break
+    else:
+        t = tomlkit.table()
+        t["package_id"], t["id"], t["enabled"] = pkg, feat, on
+        feats.append(t)
+    p = _mods_path(game)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(tomlkit.dumps(doc), encoding="utf-8")
+    tmp.replace(p)
 
 
 def settings_path(game: Game) -> Path:
@@ -94,6 +156,11 @@ def get_all(game: Game) -> dict[str, Any]:
     existing = "internal_resolution" in doc.get("video", {})
     out = {}
     for s in SCHEMA:
+        if not _offered(s, game):
+            continue
+        if s["section"] == "@mod":
+            out[s["id"]] = _mod_get(game, s)
+            continue
         default = s.get("existing_default", s["default"]) if existing else s["default"]
         sec = doc.get(s["section"], {})
         keys = s["key"] if isinstance(s["key"], list) else [s["key"]]
@@ -105,6 +172,10 @@ def get_all(game: Game) -> dict[str, Any]:
 def set_value(game: Game, setting_id: str, value: Any) -> dict[str, Any]:
     s = SCHEMA_BY_ID[setting_id]
     value = _coerce(s, value)
+    if s["section"] == "@mod":
+        if _offered(s, game):
+            _mod_set(game, s, value)
+        return get_all(game)
     doc = _load(game)
     if s["section"] not in doc:
         doc[s["section"]] = tomlkit.table()
@@ -116,6 +187,9 @@ def set_value(game: Game, setting_id: str, value: Any) -> dict[str, Any]:
 
 
 def reset(game: Game) -> dict[str, Any]:
+    for s in SCHEMA:
+        if s["section"] == "@mod" and _offered(s, game):
+            _mod_set(game, s, s["default"])
     doc = _load(game)
     for s in SCHEMA:
         if s["section"] in doc:
@@ -136,6 +210,8 @@ def ensure_defaults(game: Game, cue: str | None, force: bool = False) -> None:
         if sec not in doc:
             doc[sec] = tomlkit.table()
     for s in SCHEMA:
+        if s["section"] == "@mod":
+            continue
         default = s.get("existing_default", s["default"]) if existing else s["default"]
         for k in (s["key"] if isinstance(s["key"], list) else [s["key"]]):
             if force or k not in doc[s["section"]]:

@@ -15,6 +15,9 @@
 #include "psx_menu_host.h"
 #if __has_include("savestate.h")
 #include "savestate.h"
+
+extern "C" int g_psx_display_crop_rows;   // framework patch level 8 (gpu.c)
+extern "C" int spyro_crop_rows(void);     // spyro_crop.c
 #define SPYRO_HAS_SAVESTATE 1
 #endif
 
@@ -185,6 +188,9 @@ const Entry kGerman[] = {
     {"Nearest is the console's look; Bilinear softens; xBR rounds pixel-art edges.",
      "Scharf wie die Konsole; Bilinear weich; xBR rundet Pixelkanten."},
     {"Dithering", "Dithering"},
+    {"Hide black borders", "Schwarze Ränder ausblenden"},
+    {"Hides the thin black bars at the top and bottom and fills 4:3, like a CRT did.",
+     "Blendet die schmalen schwarzen Balken oben und unten aus und füllt 4:3, wie ein Röhrenfernseher."},
     {"The console's dither pattern. Off shows true colour; Fine dithers at the internal resolution.",
      "Das Punktmuster der Konsole. Aus zeigt echte Farben; Fein rastert in hoher Auflösung."},
     {"Off (true colour)", "Aus (echte Farben)"},
@@ -284,7 +290,105 @@ void set_env(const char *name, const char *value) {
 #endif
 }
 
+/* ------------------------------------------------------ hide black borders
+ * Session id 101 (framework patch level 8) is ours: the "Hide black borders"
+ * row switches the spyro.crop-borders mod feature in <exe>/mods/state.toml
+ * and applies it at once. Offered only where the kit ships the feature
+ * (NTSC versions; spyro_crop.c reports 0 rows elsewhere). */
+constexpr int kSessionCropBorders = 101;
+int (*g_inner_session_get)(int, int *);
+int (*g_inner_session_enabled)(int);
+std::string g_exe_dir;
+
+bool crop_offered() {
+    if (g_exe_dir.empty() || spyro_crop_rows() <= 0) return false;
+    std::FILE *f = std::fopen((g_exe_dir + "/mods/bundled/spyro.crop-borders/1.0.0/manifest.toml").c_str(), "rb");
+    if (!f) return false;
+    std::fclose(f);
+    return true;
+}
+
+std::string read_file(const std::string &path) {
+    std::string out;
+    if (std::FILE *f = std::fopen(path.c_str(), "rb")) {
+        char buf[4096];
+        size_t n;
+        while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n);
+        std::fclose(f);
+    }
+    return out;
+}
+
+/* The [[feature]] block for one package/feature in state.toml: [begin, end). */
+bool find_feature_block(const std::string &t, const char *pkg, const char *feat, size_t *begin, size_t *end) {
+    const std::string want_pkg = std::string("\"") + pkg + "\"";
+    const std::string want_id = std::string("id = \"") + feat + "\"";
+    size_t pos = 0;
+    while ((pos = t.find("[[feature]]", pos)) != std::string::npos) {
+        size_t next = t.find("\n[", pos + 11);
+        size_t stop = next == std::string::npos ? t.size() : next + 1;
+        const std::string block = t.substr(pos, stop - pos);
+        if (block.find(want_pkg) != std::string::npos && block.find(want_id) != std::string::npos) {
+            *begin = pos;
+            *end = stop;
+            return true;
+        }
+        pos = stop;
+    }
+    return false;
+}
+
+int feature_get(const char *pkg, const char *feat) {
+    const std::string t = read_file(g_exe_dir + "/mods/state.toml");
+    size_t b = 0, e = 0;
+    if (!find_feature_block(t, pkg, feat, &b, &e)) return 0;
+    return t.substr(b, e - b).find("enabled = true") != std::string::npos ? 1 : 0;
+}
+
+bool feature_set(const char *pkg, const char *feat, int on) {
+    const std::string path = g_exe_dir + "/mods/state.toml";
+    std::string t = read_file(path);
+    if (t.empty()) t = "format_version = 2\n";
+    const std::string block = std::string("[[feature]]\npackage_id = \"") + pkg + "\"\nid = \"" + feat +
+                              "\"\nenabled = " + (on ? "true" : "false") + "\n";
+    size_t b = 0, e = 0;
+    if (find_feature_block(t, pkg, feat, &b, &e)) {
+        t.replace(b, e - b, block);
+    } else {
+        if (!t.empty() && t.back() != '\n') t += '\n';
+        t += "\n" + block;
+    }
+    const std::string tmp = path + ".tmp";
+    std::FILE *f = std::fopen(tmp.c_str(), "wb");
+    if (!f) return false;
+    const bool ok = std::fwrite(t.data(), 1, t.size(), f) == t.size();
+    std::fclose(f);
+    if (!ok) return false;
+    std::remove(path.c_str());
+    return std::rename(tmp.c_str(), path.c_str()) == 0;
+}
+
+int spyro_session_get(int setting, int *out) {
+    if (setting == kSessionCropBorders) {
+        if (!out || !crop_offered()) return 0;
+        *out = feature_get("spyro.crop-borders", "crop-borders");
+        return 1;
+    }
+    return g_inner_session_get ? g_inner_session_get(setting, out) : 0;
+}
+
+int spyro_session_enabled(int setting) {
+    if (setting == kSessionCropBorders) return crop_offered() ? 1 : 0;
+    return g_inner_session_enabled ? g_inner_session_enabled(setting) : 0;
+}
+
 int spyro_session_set(int setting, int value) {
+    if (setting == kSessionCropBorders) {
+        if (!crop_offered()) return 0;
+        if (!feature_set("spyro.crop-borders", "crop-borders", value ? 1 : 0)) return 0;
+        g_psx_display_crop_rows = value ? spyro_crop_rows() : 0;   // live, no restart
+        return 1;
+    }
     const int rc = g_inner_session_set ? g_inner_session_set(setting, value) : 0;
 #if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
     if (rc && setting == PSX_MENU_SESSION_RESTART_GAME && value == 1) g_cold_restart = true;
@@ -357,7 +461,18 @@ int spyro_attach(void *ctx, void *window, void *gl, const PsxMenuHost *host) {
     g_inner_exit = host->request_exit;
     g_host.request_exit = spyro_request_exit;
     g_inner_session_set = host->session_set;
+    g_inner_session_get = host->session_get;
+    g_inner_session_enabled = host->session_enabled;
     if (host->session_set) g_host.session_set = spyro_session_set;
+    if (host->session_get) g_host.session_get = spyro_session_get;
+    if (host->session_enabled) g_host.session_enabled = spyro_session_enabled;
+    if (host->assets_dir && host->assets_dir[0]) {
+        g_exe_dir = host->assets_dir;                       // <exe>/assets
+        while (!g_exe_dir.empty() && (g_exe_dir.back() == '/' || g_exe_dir.back() == '\\'))
+            g_exe_dir.pop_back();
+        const size_t cut = g_exe_dir.find_last_of("/\\");
+        g_exe_dir = cut == std::string::npos ? std::string(".") : g_exe_dir.substr(0, cut);
+    }
     return g_inner->attach(ctx, window, gl, &g_host);
 }
 
