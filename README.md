@@ -19,10 +19,19 @@ no prebuilt games** – everything is created on your PC from your images.
 - **Library:** launch and configure all three games – with mouse, keyboard or
   controller. PAL and NTSC versions can be installed side by side and switched
   on the game's card, each with its own saves and settings.
-- **Per-game settings:** fullscreen, VSync, internal resolution (up to 8×),
-  antialiasing, texture filtering, wobble fix (PGXP), CRT filter, volume, and
-  keyboard and controller bindings.
-- **In-game menu** (F10 · Ctrl+L · Select+L3) in the app's style.
+- **Original look by default:** native resolution, sharp pixels and the
+  console's dithering – change anything you like per game.
+- **Per-game settings:** fullscreen, VSync, internal resolution (1× up to 9×
+  or match your monitor), antialiasing, texture filtering, picture scaling,
+  dithering, CRT filter and scanlines, wobble fix (PGXP, experimental),
+  volume, and keyboard and controller bindings.
+- **Hide black borders** (NTSC versions): the NTSC games leave thin black bars
+  at the top and bottom that a CRT TV hid. This option removes them and fills
+  a 4:3 picture, like a CRT did. Off by default.
+- **In-game menu** (F10 · Ctrl+L · Select+L3) in the app's style. Changing a
+  setting that needs a restart resumes right where you were.
+- **Safe saves:** memory cards live outside the build folders, so rebuilding or
+  updating never touches them. Each version (PAL / NTSC) has its own cards.
 - **Updates from inside the app:** checks GitHub for a new release on start,
   downloads it (checksum-verified) and restarts into it. Can be switched off.
 - **Languages:** English and German.
@@ -51,7 +60,8 @@ Images as `.cue` + `.bin` (Redump dumps). For the PAL versions of Spyro 2 and
 
 ## Usage
 
-1. Download the app (Releases) or package it yourself (see below).
+1. Download the latest ZIP from [Releases](https://github.com/leoncon99/Spyro-Recomp-Trilogy/releases)
+   and extract it, or package the app yourself (see below).
 2. Run `Spyro Recomp Trilogy.exe` → **Start setup** → choose your images →
    **Build games**. On first use the app downloads its tools once (Python,
    Clang/CMake, the PSXRecomp framework, about 400 MB). After that each game
@@ -63,6 +73,14 @@ If Windows shows **"Windows protected your PC"** (SmartScreen), click
 know it yet.
 
 Data is stored in `%LOCALAPPDATA%\SpyroRecompTrilogy`.
+
+## Good to know
+
+- **Frame rate:** the games run their original logic, so they run at the
+  original rate – 30 fps (NTSC) or 25 fps (PAL) – at any resolution.
+- **Not included (yet):** widescreen, 60 fps, a free camera on the right stick,
+  and versions for Linux / Steam Deck. These are ideas for later, without a
+  date.
 
 ## Packaging it yourself (Windows)
 
@@ -81,7 +99,8 @@ powershell -ExecutionPolicy Bypass -File .\package.ps1 -RunOnly  # run directly
 | `backend/` | Disc checks, build pipeline, settings, controls, framework patches |
 | `ui/` | User interface (HTML/CSS/JS), translations, fonts |
 | `kits/spyro1…3`, `kits/*-ntsc*` | Per-version project files (PAL / NTSC, without generated code), in-game menu, fixes |
-| `kits/common/` | Shared source of the in-game menu (`spyro_menu*.cpp`) |
+| `kits/common/` | Shared source of the in-game menu (`spyro_menu*.cpp`) and the optional features |
+| `docs/` | Screenshots, release notes for the maintainer (`RELEASING.md`) |
 
 ## Licences and notes
 

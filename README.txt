@@ -35,6 +35,10 @@ In game
   Menu (settings, quit):  F10  or  Ctrl+L  or controller Select + L3
   Toggle fullscreen:      Alt+Enter
 
+NTSC versions: thin black bars at the top and bottom are how the games draw
+their picture. To hide them and fill 4:3: Settings > Graphics > "Hide black
+borders" (also in the in-game menu).
+
 Updates
 -------
 The app checks for new versions on start (switch: "Automatically on start"
