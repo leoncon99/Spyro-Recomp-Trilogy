@@ -30,14 +30,27 @@ How it works
    framework - about 400 MB). After that each game takes about 5-15 minutes.
 4. Done: click "Play" in the library.
 
-In game
--------
-  Menu (settings, quit):  F10  or  Ctrl+L  or controller Select + L3
-  Save states (12 slots): F7  or  controller Select + R1
-                          (arrows / D-pad: slot, Enter / Cross: load,
-                          Shift+Enter / Square: save, Esc / Circle: back)
-  Quick save / load:      F5 / Shift+F5
-  Toggle fullscreen:      Alt+Enter
+Keys in the game
+----------------
+  Menu (settings, quit):     F10  or  Ctrl+L  or controller Select + L3
+  Save states (12 slots):    F7   or  controller Select + R1
+                             (arrows / D-pad: slot, keys 1-9, 0, -, =: slot
+                             1-12, Enter / Cross: load, Shift+Enter / Square:
+                             save, Esc / Circle: back)
+  Quick save / load:         F5 / Shift+F5
+  Rewind:                    F8   or  controller Select + R3
+                             (switch it on first: Settings > Assists > Rewind;
+                             left / right: moment, Enter / Cross: load,
+                             Esc / Circle: close)
+  Fast forward while held:   Tab  or  controller Select + L1
+  Fast forward on / off:     F9
+  Fullscreen on / off:       Alt+Enter  or  Ctrl+F
+  Scanlines on / off:        F6
+  Frame rate display:        F
+  Volume up / down:          Numpad +  /  Numpad -
+  Controller "Analog" button: F3
+  Swap controller 1 to port 2 and back: Ctrl+F6
+  Capture the mouse (not used by Spyro): Ctrl+F10
 
 NTSC versions: thin black bars at the top and bottom are how the games draw
 their picture. To hide them and fill 4:3: Settings > Graphics > "Hide black

@@ -62,6 +62,9 @@ SCHEMA: list[dict[str, Any]] = [
      "label": "Scanlines", "group": "retro", "help": "Dark lines like on old TVs."},
     {"id": "volume", "section": "audio", "key": "volume", "kind": "int", "min": 0, "max": 100, "step": 5,
      "default": 100, "label": "Volume", "group": "sound", "help": ""},
+    {"id": "rewind", "section": "video", "key": "rewind", "kind": "bool", "default": False,
+     "label": "Rewind", "group": "assist",
+     "help": "F8 or Select + R3 shows the last 12 seconds; pick a moment and load it. Uses a little more memory."},
 ]
 # Optional enhancements. They are runtime mod features (mods/state.toml next to
 # the game), default off, offered only where the game's kit ships them.

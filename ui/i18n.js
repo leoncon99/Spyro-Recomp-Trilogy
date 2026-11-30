@@ -204,6 +204,7 @@ const STRINGS = {
     "grp.graphics": "Grafik",
     "grp.retro": "Retro",
     "grp.sound": "Ton",
+    "grp.assist": "Spielhilfen",
     "set.fullscreen": "Anzeigemodus",
     "set.fullscreen.help": "Randloses Vollbild wechselt am schnellsten zwischen Spiel und Desktop.",
     "set.fullscreen.0": "Fenster",
@@ -254,6 +255,8 @@ const STRINGS = {
     "set.crt_filter.trinitron": "Trinitron",
     "set.scanlines": "Scanlines",
     "set.scanlines.help": "Dunkle Zeilen wie bei alten Fernsehern.",
+    "set.rewind": "Zurückspulen",
+    "set.rewind.help": "F8 oder Select + R3 zeigt die letzten 12 Sekunden – Moment wählen und laden. Braucht etwas mehr Arbeitsspeicher.",
     "set.volume": "Lautstärke",
   },
 
@@ -456,6 +459,7 @@ const STRINGS = {
     "grp.graphics": "Graphics",
     "grp.retro": "Retro",
     "grp.sound": "Sound",
+    "grp.assist": "Assists",
     "set.fullscreen": "Display mode",
     "set.fullscreen.help": "Borderless fullscreen switches fastest between game and desktop.",
     "set.fullscreen.0": "Window",
@@ -495,6 +499,8 @@ const STRINGS = {
     "set.crt_filter.trinitron": "Trinitron",
     "set.scanlines": "Scanlines",
     "set.scanlines.help": "Dark lines like on old TVs.",
+    "set.rewind": "Rewind",
+    "set.rewind.help": "F8 or Select + R3 shows the last 12 seconds; pick a moment and load it. Uses a little more memory.",
     "set.volume": "Volume",
   },
 };

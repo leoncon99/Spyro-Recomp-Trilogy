@@ -79,6 +79,32 @@ know it yet.
 
 Data is stored in `%LOCALAPPDATA%\SpyroRecompTrilogy`.
 
+## Keys in the game
+
+Spyro himself is controlled with the keys or controller buttons set in the
+app (Settings → Controls). On top of that, the games know these shortcuts:
+
+| Function | Keyboard | Controller |
+|---|---|---|
+| In-game menu (settings, quit) | F10 or Ctrl+L | Select + L3 |
+| Save states (12 slots) | F7 | Select + R1 |
+| Quick save / quick load | F5 / Shift+F5 | – |
+| Rewind (switch on in Settings → Assists) | F8 | Select + R3 |
+| Fast forward while held | Tab | Select + L1 |
+| Fast forward on / off | F9 | – |
+| Fullscreen on / off | Alt+Enter or Ctrl+F | – |
+| Scanlines on / off | F6 | – |
+| Frame rate and performance display | F | – |
+| Volume up / down | Numpad + / Numpad − | – |
+| Controller "Analog" button | F3 | – |
+| Swap controller 1 to port 2 and back | Ctrl+F6 | – |
+| Capture the mouse (not used by Spyro) | Ctrl+F10 | – |
+
+In the save-state menu: arrows / D-pad choose a slot (keys 1–9, 0, - and =
+jump to slots 1–12), Enter / ✕ loads, Shift+Enter / □ saves, Esc / ○ goes
+back. In the rewind strip: left / right pick a moment, Enter / ✕ loads it,
+Esc / ○ closes.
+
 ## Good to know
 
 - **Frame rate:** the games run their original logic, so they run at the
