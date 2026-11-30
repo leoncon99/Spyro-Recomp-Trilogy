@@ -119,6 +119,9 @@ Esc / ○ closes.
 
 ## Good to know
 
+- **Disc images:** keep them in a folder of their own, outside the app
+  folder. Updates replace the app folder; files you add there are kept from
+  0.8.3 on, but a separate folder is the safe place.
 - **Frame rate:** the games run their original logic, so they run at the
   original rate – 30 fps (NTSC) or 25 fps (PAL) – at any resolution.
 - **Not included (yet):** widescreen, 60 fps, a free camera on the right stick,

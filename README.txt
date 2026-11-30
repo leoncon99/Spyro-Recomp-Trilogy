@@ -70,6 +70,10 @@ version and restarts the app. Saves, settings and built games are kept.
 Some updates change the games themselves: the library then shows "Update
 available - rebuild" on the game; rebuilding keeps your saves.
 
+Keep your disc images in a folder of their own, outside the app folder.
+Updates replace the app folder; files you add there are kept from 0.8.3 on,
+but a separate folder is the safe place.
+
 Locations
 ---------
   Everything lives in  %LOCALAPPDATA%\SpyroRecompTrilogy

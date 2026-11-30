@@ -218,7 +218,10 @@ def extract_app(blob: bytes, dest: Path) -> str:
 
 
 # Waits for the app to exit, swaps the folder (rename old aside, copy new in),
-# starts the new version. On failure it restores the old folder and starts it.
+# moves back everything the player added to the app folder (anything the new
+# package does not have, e.g. a "disc" folder), starts the new version. On
+# failure it restores the old folder and starts it. The old folder is only
+# deleted when everything of the player's came back.
 APPLY_PS1 = r'''param([int]$ProcId, [string]$Src, [string]$Dst, [string]$Exe, [string]$Log)
 $ErrorActionPreference = "Stop"
 function Say($m) { Add-Content -Path $Log -Value ("{0:yyyy-MM-dd HH:mm:ss} {1}" -f (Get-Date), $m) }
@@ -228,21 +231,42 @@ try {
     Say "waiting for process $ProcId"
     try { Wait-Process -Id $ProcId -Timeout 60 -ErrorAction SilentlyContinue } catch {}
     Start-Sleep -Milliseconds 700
-    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
+    if (Test-Path -LiteralPath $old) {
+        # Left over from an update that could not move everything back: keep it.
+        $aside = "$Dst.old-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+        Rename-Item -LiteralPath $old -NewName (Split-Path $aside -Leaf)
+        Say "kept earlier leftovers as $aside"
+    }
     for ($i = 0; $i -lt 30 -and -not $moved; $i++) {
         try { Rename-Item -LiteralPath $Dst -NewName (Split-Path $old -Leaf); $moved = $true }
         catch { Start-Sleep -Milliseconds 500 }
     }
+    $keptAll = $true
     if ($moved) {
         Copy-Item -LiteralPath $Src -Destination $Dst -Recurse -Force
         Say "installed into fresh folder"
+        # Bring back what the player put into the app folder.
+        foreach ($item in @(Get-ChildItem -LiteralPath $old -Force)) {
+            $target = Join-Path $Dst $item.Name
+            if (Test-Path -LiteralPath $target) { continue }
+            try {
+                Move-Item -LiteralPath $item.FullName -Destination $target
+                Say "kept $($item.Name)"
+            } catch {
+                $keptAll = $false
+                Say "could not keep $($item.Name): $_"
+            }
+        }
     } else {
         # Folder busy (e.g. open in Explorer): overwrite the files in place.
         Copy-Item -Path (Join-Path $Src "*") -Destination $Dst -Recurse -Force
         Say "installed in place"
     }
-    Start-Process -FilePath (Join-Path $Dst $Exe) -WorkingDirectory $Dst
-    if ($moved) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
+    # From here on the player's files sit in the new folder: no rollback.
+    try { Start-Process -FilePath (Join-Path $Dst $Exe) -WorkingDirectory $Dst }
+    catch { Say "could not start the app: $_" }
+    if ($moved -and $keptAll) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
+    elseif ($moved) { Say "left $old in place, it still holds files of yours" }
     Remove-Item -LiteralPath $Src -Recurse -Force -ErrorAction SilentlyContinue
     Say "done"
 } catch {
