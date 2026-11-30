@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-9"
+PATCH_LEVEL = "spyro-patches-10"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -367,7 +367,7 @@ void gpu_get_display_info(GpuDisplayInfo* out) {
         {"display.dithering", PSX_MENU_SESSION_DITHERING},'''),
 ]
 
-# Level 9: (a) the game may paint the save-state menu (F7 / Select+R1) itself,
+# Level 9 (marker level 10, a test build used 9): (a) the game may paint the save-state menu (F7 / Select+R1) itself,
 # so it matches the app (spyro_savestate_ui.cpp); the runtime keeps input,
 # slots and saving. (b) A hidden save-state slot for the settings restart, so
 # it never overwrites a player's slot.
@@ -429,6 +429,17 @@ void psx_savestate_menu_set_state(int open, int selected_slot)
     if (!psx_hle_scheduler_enabled()) {''',
      '''    if (slot < 0 || slot > SAVESTATE_RESUME_SLOT) return 0;
     if (!psx_hle_scheduler_enabled()) {'''),
+    ("recomp-ui/src/consoles/psx/psx_menu_provider_imgui.cpp", '''        const unsigned before = g_pad_held;
+        g_pad_held = down ? (g_pad_held | bit) : (g_pad_held & ~bit);''',
+     '''        /* Spyro Recomp Trilogy: a host pause loop (save-state menu, rewind)
+         * swallows button-up events; forget buttons that are no longer held,
+         * so Select does not stay "held" and L3 alone opens the menu. */
+        if (SDL_Gamepad *held_pad = SDL_GetGamepadFromID(e.gbutton.which))
+            for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && b < 32; ++b)
+                if ((g_pad_held & (1u << b)) && !SDL_GetGamepadButton(held_pad, (SDL_GamepadButton)b))
+                    g_pad_held &= ~(1u << b);
+        const unsigned before = g_pad_held;
+        g_pad_held = down ? (g_pad_held | bit) : (g_pad_held & ~bit);'''),
     (_MAIN, '''            if (!end || *end != '\\0' || parsed < 0 || parsed >= SAVESTATE_SLOTS) {''',
      '''            if (!end || *end != '\\0' || parsed < 0 ||
                 (parsed >= SAVESTATE_SLOTS && parsed != SAVESTATE_RESUME_SLOT)) {'''),

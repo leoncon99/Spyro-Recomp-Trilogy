@@ -235,18 +235,26 @@ void load_font(Font &f, const char *file) {
     std::fclose(fp);
 }
 
+bool g_fonts_tried = false;
+
 void load_fonts() {
-    static bool done = false;
-    if (done) return;
-    done = true;
+    if (g_fonts_tried) return;
+    g_fonts_tried = true;
 #ifndef SPYRO_SSUI_PREVIEW
-    if (const char *base = SDL_GetBasePath()) g_asset_dir = std::string(base) + "assets/spyro/";
+    if (g_asset_dir.empty())  /* normally set by spyro_savestate_ui_install */
+        if (const char *base = SDL_GetBasePath()) g_asset_dir = std::string(base) + "assets/spyro/";
 #else
     if (const char *base = std::getenv("SSUI_ASSETS")) g_asset_dir = base;
 #endif
     load_font(g_display, "SpyroMenu-Display.ttf");
     load_font(g_body, "SpyroMenu-Regular.ttf");
     load_font(g_bold, "SpyroMenu-Bold.ttf");
+    if (g_display.ok && g_body.ok && g_bold.ok)
+        std::fprintf(stdout, "spyro: save-state menu in the app's style\n");
+    else
+        std::fprintf(stdout, "spyro: save-state menu fonts missing in %s, built-in look\n",
+                     g_asset_dir.c_str());
+    std::fflush(stdout);
 }
 
 uint32_t next_cp(const char *&s) {
@@ -686,10 +694,27 @@ extern "C" const uint32_t *spyro_savestate_painter(int dirty, int selected, cons
     return g_canvas.px.data();
 }
 
+} // namespace
+
 #ifndef SPYRO_SSUI_PREVIEW
+/* Called by spyro_menu.cpp when the in-game menu attaches (assets_dir is
+ * <exe>/assets, the same place the in-game menu takes its fonts from). */
+void spyro_savestate_ui_install(const char *assets_dir) {
+    if (assets_dir && assets_dir[0]) {
+        g_asset_dir = assets_dir;
+        while (!g_asset_dir.empty() && (g_asset_dir.back() == '/' || g_asset_dir.back() == '\\'))
+            g_asset_dir.pop_back();
+        g_asset_dir += "/spyro/";
+        if (!(g_display.ok && g_body.ok && g_bold.ok)) g_fonts_tried = false;
+    }
+    psx_savestate_menu_set_painter(spyro_savestate_painter);
+}
+
+namespace {
+/* Also active before (or without) the in-game menu; fonts then come from
+ * <exe>/assets/spyro via SDL_GetBasePath. */
 struct Install {
     Install() { psx_savestate_menu_set_painter(spyro_savestate_painter); }
 } g_install;
+}  // namespace
 #endif
-
-} // namespace

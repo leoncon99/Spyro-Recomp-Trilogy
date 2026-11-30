@@ -44,6 +44,7 @@ extern "C" int spyro_crop_rows(void);     // spyro_crop.c
 
 extern "C" const char *(*recomp_runtime_ui_translate)(const char *);
 void spyro_menu_ui_install(const char *assets_dir);  // spyro_menu_ui.cpp
+void spyro_savestate_ui_install(const char *assets_dir);  // spyro_savestate_ui.cpp
 
 namespace {
 
@@ -458,6 +459,7 @@ int spyro_attach(void *ctx, void *window, void *gl, const PsxMenuHost *host) {
     if (!host) return g_inner->attach(ctx, window, gl, host);
     /* Our look and fonts (staged into assets/spyro by the game's CMakeLists.txt) */
     spyro_menu_ui_install(host->assets_dir);
+    spyro_savestate_ui_install(host->assets_dir);
     g_host = *host;
     g_inner_exit = host->request_exit;
     g_host.request_exit = spyro_request_exit;
