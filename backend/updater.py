@@ -220,13 +220,15 @@ def extract_app(blob: bytes, dest: Path) -> str:
 # Waits for the app to exit, swaps the folder (rename old aside, copy new in),
 # moves back everything the player added to the app folder (anything the new
 # package does not have, e.g. a "disc" folder), starts the new version. On
-# failure it restores the old folder and starts it. The old folder is only
-# deleted when everything of the player's came back.
+# failure (also if the new version won't start) it puts the player's files
+# back, restores the old folder and starts it. Nothing of the player's is
+# deleted: a folder that still holds such files is set aside, not removed.
 APPLY_PS1 = r'''param([int]$ProcId, [string]$Src, [string]$Dst, [string]$Exe, [string]$Log)
 $ErrorActionPreference = "Stop"
 function Say($m) { Add-Content -Path $Log -Value ("{0:yyyy-MM-dd HH:mm:ss} {1}" -f (Get-Date), $m) }
 $old = "$Dst.old"
 $moved = $false
+$keptNames = @()
 try {
     Say "waiting for process $ProcId"
     try { Wait-Process -Id $ProcId -Timeout 60 -ErrorAction SilentlyContinue } catch {}
@@ -251,6 +253,7 @@ try {
             if (Test-Path -LiteralPath $target) { continue }
             try {
                 Move-Item -LiteralPath $item.FullName -Destination $target
+                $keptNames += $item.Name
                 Say "kept $($item.Name)"
             } catch {
                 $keptAll = $false
@@ -262,9 +265,7 @@ try {
         Copy-Item -Path (Join-Path $Src "*") -Destination $Dst -Recurse -Force
         Say "installed in place"
     }
-    # From here on the player's files sit in the new folder: no rollback.
-    try { Start-Process -FilePath (Join-Path $Dst $Exe) -WorkingDirectory $Dst }
-    catch { Say "could not start the app: $_" }
+    Start-Process -FilePath (Join-Path $Dst $Exe) -WorkingDirectory $Dst
     if ($moved -and $keptAll) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
     elseif ($moved) { Say "left $old in place, it still holds files of yours" }
     Remove-Item -LiteralPath $Src -Recurse -Force -ErrorAction SilentlyContinue
@@ -272,7 +273,25 @@ try {
 } catch {
     Say "failed: $_"
     if ($moved -and (Test-Path -LiteralPath $old)) {
-        if (Test-Path -LiteralPath $Dst) { Remove-Item -LiteralPath $Dst -Recurse -Force }
+        # First the player's files go back into the old folder ...
+        $backAll = $true
+        foreach ($name in $keptNames) {
+            try {
+                Move-Item -LiteralPath (Join-Path $Dst $name) -Destination (Join-Path $old $name)
+            } catch {
+                $backAll = $false
+                Say "could not move back $name : $_"
+            }
+        }
+        # ... then the new folder goes: removed, or set aside if files remain.
+        if (Test-Path -LiteralPath $Dst) {
+            if ($backAll) { Remove-Item -LiteralPath $Dst -Recurse -Force }
+            else {
+                $aside = "$Dst.failed-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+                Rename-Item -LiteralPath $Dst -NewName (Split-Path $aside -Leaf)
+                Say "set the new folder aside as $aside, it still holds files of yours"
+            }
+        }
         Rename-Item -LiteralPath $old -NewName (Split-Path $Dst -Leaf)
         Say "restored previous version"
     }
