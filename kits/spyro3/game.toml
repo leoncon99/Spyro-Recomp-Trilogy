@@ -30,6 +30,8 @@ known_crc32 = [
 ]
 
 [recompiler]
+# Widescreen (spyro_widescreen.c): right after the camera matrices are built.
+mod_instruction_sites = ["0x800206F4"]
 seeds = "seeds/ghidra_funcs.txt"
 out_dir = "generated"
 strict = true
@@ -52,3 +54,13 @@ default_mode = "digital"
 require_cue = true
 required_tracks = 1
 required_disc_fp = "7a604e49327cf4ebd7208ce88d45f89b5fcdebef58e6ef8043f0af0fff879bbc"
+
+# Optional widescreen (feature spyro.widescreen, off by default). Inert at 4:3.
+# Wide in every in-level state; title, storybook and cutscene states stay 4:3.
+# spyro_widescreen.c sets this gate itself every frame.
+[widescreen]
+gameplay_state_addr = "0x80071640"
+gameplay_state_values = ["0x0", "0x1", "0x2", "0x3", "0x4", "0x7", "0x8", "0x9", "0xA", "0xC"]
+gte_game_mode = true
+native_wide = false
+auto_ui_squash = true

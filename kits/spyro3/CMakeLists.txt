@@ -55,10 +55,13 @@ psxrecomp_add_game_runtime(psx-runtime
     GEN_MARKER "generated/SCES_028.35_dispatch.c"
     GEN_FULL_GLOB "generated/SCES_028.35_full_*.c"
     CODEGEN_SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/codegen_setup.c"
-    EXTRAS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/spyro_crop.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu_ui.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_savestate_ui.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro3_fixes.c"
+    EXTRAS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/spyro_widescreen.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_crop.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu_ui.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_savestate_ui.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro3_fixes.c"
 )
 
 # Which game the in-game menu belongs to (title, gem colours).
+set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_widescreen.c"
+    PROPERTIES COMPILE_DEFINITIONS "SPYRO_WS_CAMERA_HOOK=0x800206F4u;SPYRO_WS_CAMERA_WORD=0x2604FFF0u;SPYRO_WS_CAMERA_REG=16;SPYRO_WS_MATRIX_A=-0x30;SPYRO_WS_MATRIX_B=-0x44;SPYRO_WS_STATE_ADDR=0x80071640u;SPYRO_WS_STATES=0x179Fu;SPYRO_WS_LEVEL_ADDR=0x8006F898u")
+
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_crop.c"
     PROPERTIES COMPILE_DEFINITIONS "SPYRO_CROP_ROWS=0")
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu_ui.cpp"
