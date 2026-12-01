@@ -90,14 +90,62 @@ const Entry kGerman[] = {
     {"System", "Spiel"},
     {"Input", "Eingabe"},
     {"Disc", "Disc"},
+    {"Retro", "Retro"},
+    {"Assists", "Spielhilfen"},
 
-    {"Fullscreen", "Vollbild"},
-    {"Choose windowed or fullscreen output.", "Fenster oder Vollbild."},
+    /* Rows shared with the app's settings (level 15): the app's wording. */
+    {"Off (lowest latency)", "Aus (geringste Latenz)"},
+    {"Prevents tearing. \"Off\" responds slightly faster but may tear.",
+     "Verhindert Bildrisse. „Aus“ reagiert minimal schneller, kann aber reißen."},
+    {"Show frame rate", "Bildrate anzeigen"},
+    {"Shows the frame rate in the corner. F in the game switches it too.",
+     "Zeigt die Bildrate in der Ecke. F im Spiel schaltet sie ebenfalls um."},
+    {"How sharply the 3D world is rendered. Higher is sharper and needs more GPU power.",
+     "Wie scharf die 3D-Welt berechnet wird. Höher = schärfer, braucht mehr Grafikleistung."},
+    {"Original (1×)", "Original (1×)"},
+    {"Match monitor", "Wie Monitor"},
+    {"Automatic (dynamic)", "Automatisch (dynamisch)"},
+    {"Widescreen (16:9)", "Breitbild (16:9)"},
+    {"Shows more of the world at the sides. Applies with a quick restart.",
+     "Zeigt links und rechts mehr von der Welt. Gilt nach kurzem Neustart."},
+    {"Textures", "Texturen"},
+    {"\"Smooth (3D world only)\" smooths the landscape but keeps text and menus sharp. Applies with a quick restart.",
+     "„Weich (nur 3D-Welt)“ glättet Landschaft, lässt Schrift und Menüs aber scharf. Gilt nach kurzem Neustart."},
+    {"Original (sharp, pixelated)", "Original (scharf, pixelig)"},
+    {"Smooth (3D world only)", "Weich (nur 3D-Welt)"},
+    {"Smooth (everything)", "Weich (alles)"},
+    {"xBR (upscaled)", "xBR (hochskaliert)"},
+    {"Picture scaling", "Bildskalierung"},
+    {"How the picture is scaled to your screen. Sharp keeps the original hard pixel edges. Applies with a quick restart.",
+     "Wie das Bild auf deinen Bildschirm skaliert wird. Scharf behält die originalen harten Pixelkanten. Gilt nach kurzem Neustart."},
+    {"Sharp (original pixels)", "Scharf (originale Pixel)"},
+    {"Smooths jagged edges.", "Glättet treppenartige Kanten."},
+    {"The console's fine dot pattern that smooths colour gradients. Off shows true colour.",
+     "Das feine Punktmuster der Konsole, das Farbverläufe glättet. Aus zeigt echte Farben."},
+    {"Original (like the console)", "Original (wie die Konsole)"},
+    {"Wobble fix (PGXP, experimental)", "Wackel-Korrektur (PGXP, experimentell)"},
+    {"Experimental: in the Spyro games it only steadies some polygon edges. Applies with a quick restart.",
+     "Experimentell: Bei den Spyro-Spielen beruhigt sie nur einen Teil der Polygonkanten. Gilt nach kurzem Neustart."},
+    {"Retro screen", "Retro-Bildschirm"},
+    {"Simulates how the game looked on a TV back then. Applies with a quick restart.",
+     "Simuliert, wie das Spiel damals auf dem Fernseher aussah. Gilt nach kurzem Neustart."},
+    {"Off (clean picture)", "Aus (klares Bild)"},
+    {"CRT TV", "Röhrenfernseher"},
+    {"Composite cable", "Composite-Kabel"},
+    {"Trinitron", "Trinitron"},
+    {"Dark lines like on old TVs. Applies with a quick restart.",
+     "Dunkle Zeilen wie bei alten Fernsehern. Gilt nach kurzem Neustart."},
+    {"Rewind", "Zurückspulen"},
+    {"F8 or Select + R3 shows the last 12 seconds; pick a moment and load it. Applies with a quick restart.",
+     "F8 oder Select + R3 zeigt die letzten 12 Sekunden – Moment wählen und laden. Gilt nach kurzem Neustart."},
+
+    {"Fullscreen", "Anzeigemodus"},
+    {"Choose windowed or fullscreen output.", "Randloses Vollbild wechselt am schnellsten zwischen Spiel und Desktop."},
     {"Windowed", "Fenster"},
-    {"Borderless", "Randlos"},
-    {"Exclusive", "Exklusiv"},
+    {"Borderless", "Vollbild (randlos)"},
+    {"Exclusive", "Exklusives Vollbild"},
     {"Window scale", "Fenstergröße"},
-    {"Resize the window in native-size steps.", "Fenstergröße in Vielfachen der Originalauflösung."},
+    {"Resize the window in native-size steps.", "Fenstergröße in Vielfachen der Originalauflösung (nur im Fenster)."},
     {"View mode", "Bildformat"},
     {"Native, fixed widescreen, or live window aspect.", "Original, festes Breitbild oder wie das Fenster."},
     {"Native", "Original"},
@@ -226,6 +274,13 @@ const Entry kEnglish[] = {
     {"Close the game, open the launcher. Press twice.", "Quit the game and return to Spyro Recomp Trilogy. Press twice."},
     {"Press again for the launcher", "Press again to return to the library"},
     {"System", "Game"},
+    {"Audio", "Sound"},
+    {"Fullscreen", "Display mode"},
+    {"Choose windowed or fullscreen output.", "Borderless fullscreen switches fastest between game and desktop."},
+    {"Borderless", "Fullscreen (borderless)"},
+    {"Exclusive", "Exclusive fullscreen"},
+    {"Window scale", "Window size"},
+    {"Resize the window in native-size steps.", "Resize the window in native-size steps (windowed only)."},
     {"PGXP precision", "Wobble fix (PGXP, experimental)"},
     {"Steadier 3D: polygons stop wobbling and textures stop warping. Applies with a quick restart.",
      "Experimental: in Spyro it only steadies some polygon edges. Applies with a quick restart."},
@@ -302,6 +357,22 @@ int (*g_inner_session_get)(int, int *);
 int (*g_inner_session_enabled)(int);
 std::string g_exe_dir;
 
+/* Session id 100 is ours too: "Widescreen (16:9)" switches the
+ * spyro.widescreen mod feature and applies with the quick restart. Offered
+ * only where the kit ships it (spyro_widescreen.c). */
+constexpr int kSessionWidescreen = 100;
+
+bool bundled(const char *pkg) {
+    if (g_exe_dir.empty()) return false;
+    std::FILE *f = std::fopen((g_exe_dir + "/mods/bundled/" + pkg + "/1.0.0/manifest.toml").c_str(), "rb");
+    if (!f) return false;
+    std::fclose(f);
+    return true;
+}
+
+bool widescreen_offered() { return bundled("spyro.widescreen"); }
+int g_widescreen_session = -1;   // the state this session started with
+
 bool crop_offered() {
     if (g_exe_dir.empty() || spyro_crop_rows() <= 0) return false;
     std::FILE *f = std::fopen((g_exe_dir + "/mods/bundled/spyro.crop-borders/1.0.0/manifest.toml").c_str(), "rb");
@@ -376,11 +447,17 @@ int spyro_session_get(int setting, int *out) {
         *out = feature_get("spyro.crop-borders", "crop-borders");
         return 1;
     }
+    if (setting == kSessionWidescreen) {
+        if (!out || !widescreen_offered()) return 0;
+        *out = feature_get("spyro.widescreen", "widescreen");
+        return 1;
+    }
     return g_inner_session_get ? g_inner_session_get(setting, out) : 0;
 }
 
 int spyro_session_enabled(int setting) {
     if (setting == kSessionCropBorders) return crop_offered() ? 1 : 0;
+    if (setting == kSessionWidescreen) return widescreen_offered() ? 1 : 0;
     return g_inner_session_enabled ? g_inner_session_enabled(setting) : 0;
 }
 
@@ -391,6 +468,13 @@ int spyro_session_set(int setting, int value) {
         g_spyro_crop_user = value ? 1 : 0;
         g_psx_display_crop_rows = value ? spyro_crop_rows() : 0;   // live, no restart
         return 1;
+    }
+    if (setting == kSessionWidescreen) {
+        if (!widescreen_offered()) return 0;
+        if (g_widescreen_session < 0) g_widescreen_session = feature_get("spyro.widescreen", "widescreen");
+        const int was = g_widescreen_session;
+        if (!feature_set("spyro.widescreen", "widescreen", value ? 1 : 0)) return 0;
+        return (value ? 1 : 0) == was ? 1 : PSX_MENU_SESSION_AT_RESTART;   // quick restart
     }
     const int rc = g_inner_session_set ? g_inner_session_set(setting, value) : 0;
 #if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
@@ -490,6 +574,7 @@ int spyro_attach(void *ctx, void *window, void *gl, const PsxMenuHost *host) {
         const size_t cut = g_exe_dir.find_last_of("/\\");
         g_exe_dir = cut == std::string::npos ? std::string(".") : g_exe_dir.substr(0, cut);
     }
+    if (widescreen_offered()) g_widescreen_session = feature_get("spyro.widescreen", "widescreen");
     return g_inner->attach(ctx, window, gl, &g_host);
 }
 

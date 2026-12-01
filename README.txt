@@ -54,6 +54,8 @@ Keys in the game
 
   What you switch with F, F6 and the volume keys is remembered: the app's
   settings show it too, and the next start uses it.
+  The in-game menu has the same settings as the app, in the same order; a
+  change in one shows in the other.
 
 Replays: PSXRecomp can save each session as a replay file in the game's
 saves\replays folder. This is off; switch it on in Settings > Assists.

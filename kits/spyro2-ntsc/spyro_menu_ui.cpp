@@ -56,7 +56,7 @@ constexpr unsigned kDusk = 0x24174A, kText = 0xF4EFFF, kMist = 0xB9AEE0,
 
 struct World { const char *title; unsigned g1, g2, g3; };
 #if SPYRO_GAME == 2
-constexpr World kWorld = {"Spyro 2: Ripto's Rage!", 0xB8FFE8, 0x33C9A0, 0x137A68};
+constexpr World kWorld = {"Spyro 2: Gateway to Glimmer", 0xB8FFE8, 0x33C9A0, 0x137A68};
 #elif SPYRO_GAME == 3
 constexpr World kWorld = {"Spyro: Year of the Dragon", 0xEADCFF, 0xB086FF, 0x5D38B0};
 #else
@@ -86,9 +86,9 @@ void fonts_hook(int w, int h) {
     ImGuiIO &io = ImGui::GetIO();
     if (F.body && io.BackendRendererUserData) ImGui_ImplOpenGL3_DestroyFontsTexture();
     io.Fonts->Clear();
-    /* Latin-1, punctuation (German quotes, ‹ ›), arrows, geometric shapes */
+    /* Latin-1, punctuation (German quotes, ‹ ›), arrows, ≈, geometric shapes */
     static const ImWchar ranges[] = {0x0020, 0x00FF, 0x2010, 0x203A, 0x2190, 0x21FF,
-                                     0x25A0, 0x25FF, 0};
+                                     0x2248, 0x2248, 0x25A0, 0x25FF, 0};  /* + ≈ */
     auto add = [&](const char *file, float px) -> ImFont * {
         const std::string p = g_font_dir + "/" + file;
         ImFontConfig cfg;
@@ -241,7 +241,8 @@ void order_sections(RecompRuntimeUi *ui) {
     static bool done = false;
     if (done || ui->in_section) return;
     done = true;
-    static const char *const kOrder[] = {"System", "Display", "Graphics", "Audio", "Input", "Disc"};
+    static const char *const kOrder[] = {"System", "Display", "Graphics", "Retro", "Audio", "Assists",
+                                         "Input", "Disc"};
     const char **out = ui->sections;
     size_t n = 0;
     const size_t count = ui->section_count;

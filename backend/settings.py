@@ -79,7 +79,8 @@ SCHEMA += [
     {"id": "widescreen", "section": "@mod", "mod": ("spyro.widescreen", "widescreen"),
      "games": ("spyro2",), "regions": ("NTSC",), "kind": "bool", "default": False,
      "label": "Widescreen (16:9)", "group": "graphics",
-     "help": "Shows more of the world at the sides while playing (menus stay 4:3). Also hides the NTSC black bars. Off keeps the original 4:3 picture."},
+     "help": "Shows more of the world at the sides. Only the title screen, the storybook pages and cutscenes "
+             "stay 4:3. The NTSC black bars are hidden in 16:9. Off keeps the original 4:3 picture."},
 ]
 # Replays: PSXRecomp records every session as a .psxrpl file and says so on
 # start. The app can not play them, so they are off unless switched on.
@@ -91,9 +92,18 @@ SCHEMA += [
      "kind": "bool", "default": False, "label": "Record replays", "group": "assist",
      "help": "Saves each session as a replay file in the game's saves\\replays folder."},
     {"id": "show_fps", "section": "@app", "file": "fps_display", "kind": "bool", "default": False,
-     "label": "Show frame rate", "group": "assist",
-     "help": "Shows the frame rate in the corner. F in the game switches it - and this switch with it."},
+     "label": "Show frame rate", "group": "display",
+     "help": "Shows the frame rate in the corner. F or the in-game menu switches it, and this switch follows."},
 ]
+# The app and the in-game menu (framework patch level 15) list the settings in
+# the same groups and order.
+_ORDER = ["fullscreen", "vsync", "show_fps",
+          "internal_resolution", "widescreen", "crop_borders", "texture_filtering", "smoothing",
+          "antialiasing_mode", "dithering", "pgxp",
+          "crt_filter", "scanlines",
+          "volume",
+          "rewind", "record_replays"]
+SCHEMA.sort(key=lambda s: _ORDER.index(s["id"]))
 SCHEMA_BY_ID = {s["id"]: s for s in SCHEMA}
 
 
