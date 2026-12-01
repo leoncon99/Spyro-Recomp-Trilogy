@@ -77,7 +77,7 @@ SCHEMA += [
              "This hides them and stretches the picture slightly in height to fill 4:3, like a CRT did."},
     # Widescreen pilot: Spyro 2 NTSC only for now (kits/common/spyro_widescreen.c).
     {"id": "widescreen", "section": "@mod", "mod": ("spyro.widescreen", "widescreen"),
-     "games": ("spyro2",), "regions": ("NTSC",), "kind": "bool", "default": False,
+     "games": ("spyro2",), "kind": "bool", "default": False,
      "label": "Widescreen (16:9)", "group": "graphics",
      "help": "Shows more of the world at the sides. Only the title screen, the storybook pages and cutscenes "
              "stay 4:3. The NTSC black bars are hidden in 16:9. Off keeps the original 4:3 picture."},

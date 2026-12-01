@@ -56,7 +56,8 @@ required_tracks = 1
 required_disc_fp = "114d3c7919b59290b573c438b8f21f54b7cf079d035c5faa2d1cd2ccdd765d84"
 
 # Optional widescreen (feature spyro.widescreen, off by default). Inert at 4:3.
-# Wide only in gameplay (game state word 0); title, menus and pause stay 4:3.
+# Wide in every in-level state; title (0xB), storybook (5) and cutscenes (6)
+# stay 4:3. spyro_widescreen.c sets this gate itself every frame.
 [widescreen]
 gameplay_state_addr = "0x800681C8"
 gameplay_state_values = ["0x0", "0x1", "0x2", "0x3", "0x4", "0x7", "0x8", "0x9", "0xA", "0xC"]
