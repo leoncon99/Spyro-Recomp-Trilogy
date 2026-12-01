@@ -30,7 +30,8 @@
  * Per kit (compile definitions):
  *   SPYRO_WS_CAMERA_HOOK   address of the instruction after the call
  *   SPYRO_WS_CAMERA_WORD   that instruction word
- *   SPYRO_WS_CAMERA_REG    register holding the camera struct base
+ *   SPYRO_WS_CAMERA_REG    register holding the camera struct base, or -1 when
+ *                          SPYRO_WS_MATRIX_A/B are absolute addresses (Spyro 1)
  *   SPYRO_WS_MATRIX_A/B    offsets of the two camera matrices from it
  *   SPYRO_WS_STATE_ADDR    game state word, 0 = gameplay
  *   SPYRO_WS_LEVEL_ADDR    current level id, 0 until a level is loaded
@@ -122,7 +123,12 @@ static void spyro_widescreen_camera(struct CPUState* cpu, uint32_t address) {
     (void)address;
     s_applied = 0;                        /* the game has just rebuilt them */
     if (!in_gameplay()) return;
+#if SPYRO_WS_CAMERA_REG >= 0
     s_base = cpu->gpr[SPYRO_WS_CAMERA_REG];
+#else
+    (void)cpu;
+    s_base = 0;
+#endif
     scale_row0(s_base + (uint32_t)(SPYRO_WS_MATRIX_A), s_scale, 4096);
     scale_row0(s_base + (uint32_t)(SPYRO_WS_MATRIX_B), s_scale, 4096);
     s_applied = s_scale;
