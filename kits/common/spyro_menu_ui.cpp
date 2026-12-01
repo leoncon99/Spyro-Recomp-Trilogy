@@ -86,9 +86,9 @@ void fonts_hook(int w, int h) {
     ImGuiIO &io = ImGui::GetIO();
     if (F.body && io.BackendRendererUserData) ImGui_ImplOpenGL3_DestroyFontsTexture();
     io.Fonts->Clear();
-    /* Latin-1, punctuation (German quotes, ‹ ›), arrows, ≈, geometric shapes */
+    /* Latin-1, punctuation (German quotes, ‹ ›), arrows, geometric shapes */
     static const ImWchar ranges[] = {0x0020, 0x00FF, 0x2010, 0x203A, 0x2190, 0x21FF,
-                                     0x2248, 0x2248, 0x25A0, 0x25FF, 0};  /* + ≈ */
+                                     0x25A0, 0x25FF, 0};
     auto add = [&](const char *file, float px) -> ImFont * {
         const std::string p = g_font_dir + "/" + file;
         ImFontConfig cfg;

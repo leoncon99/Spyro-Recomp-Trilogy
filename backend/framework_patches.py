@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-15"
+PATCH_LEVEL = "spyro-patches-16"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -1176,6 +1176,15 @@ int mh_session_get(int setting, int* out) {
             if (s >= 100 && host->session_enabled && !host->session_enabled(s)) continue;
             g_items[n++] = g_session_rows[i];
         }'''),
+]
+
+# Level 16: the resolution choices without "≈" (the menu font has no such
+# glyph; the app drops it too).
+PATCHES += [
+    (_PSXPROV, '''const char *const kIresChoices[] = {"Original (1×)", "2×", "3× (≈ 720p)", "4× (≈ 1080p)", "6× (≈ 1440p)",
+                                    "8×", "9× (≈ 4K)", "Match monitor", "Automatic (dynamic)"};''',
+     '''const char *const kIresChoices[] = {"Original (1×)", "2×", "3× (720p)", "4× (1080p)", "6× (1440p)",
+                                    "8×", "9× (4K)", "Match monitor", "Automatic (dynamic)"};'''),
 ]
 
 
