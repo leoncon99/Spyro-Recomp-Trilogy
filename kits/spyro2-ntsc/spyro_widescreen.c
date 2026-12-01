@@ -17,8 +17,14 @@
  * game leaves gameplay with a widened camera still in place (pause), the
  * widening is undone so the pause screen's small view is not squeezed.
  *
- * NTSC: the black bars at the top and bottom are always hidden in
- * widescreen (as with "Hide black borders"), so 16:9 fills the screen.
+ * The kit's [widescreen] gameplay_state_addr is only a fallback: this mod
+ * sets the runtime's state gate every frame, so 16:9 frames and the widened
+ * camera always agree (e.g. state 0 during the boot logos, before any level
+ * is loaded, stays 4:3).
+ *
+ * NTSC: the black bars at the top and bottom are hidden in 16:9 scenes (as
+ * with "Hide black borders"), so 16:9 fills the screen; 4:3 scenes follow
+ * the player's "Hide black borders" choice.
  *
  * Per kit (compile definitions):
  *   SPYRO_WS_CAMERA_HOOK   address of the instruction after the call
@@ -26,6 +32,7 @@
  *   SPYRO_WS_CAMERA_REG    register holding the camera struct base
  *   SPYRO_WS_MATRIX_A/B    offsets of the two camera matrices from it
  *   SPYRO_WS_STATE_ADDR    game state word, 0 = gameplay
+ *   SPYRO_WS_LEVEL_ADDR    current level id, 0 until a level is loaded
  *   SPYRO_WS_STATES        bit mask of the state values shown wide
  *                          (bit n = state n); must match the kit's
  *                          [widescreen] gameplay_state_values
@@ -40,6 +47,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#ifndef SPYRO_WS_LEVEL_ADDR
+#define SPYRO_WS_LEVEL_ADDR 0u
+#endif
+
 #ifndef SPYRO_WS_STATES
 #define SPYRO_WS_STATES 1u
 #endif
@@ -51,6 +62,8 @@
 extern void gte_set_display_aspect(int num, int den);
 extern int g_psx_display_crop_rows;   /* framework patch level 8 */
 extern int spyro_crop_rows(void);     /* spyro_crop.c */
+extern int g_spyro_crop_user;         /* spyro_crop.c */
+extern void gpu_ws_set_gameplay_state_gate(uint32_t addr, const uint32_t* values, int nvalues);
 
 /* Tunable while testing (debug command "spyro_ws"): X scale in 1/4096. */
 static volatile int s_scale = 3072;
@@ -66,9 +79,26 @@ static void scale_row0(uint32_t matrix, int num, int den) {
     }
 }
 
+static int level_loaded(void) {
+    return !SPYRO_WS_LEVEL_ADDR || psx_mod_read_word(SPYRO_WS_LEVEL_ADDR) != 0u;
+}
+
 static int in_gameplay(void) {
     const uint32_t st = psx_mod_read_word(SPYRO_WS_STATE_ADDR);
-    return st < 32u && ((SPYRO_WS_STATES >> st) & 1u);
+    return st < 32u && ((SPYRO_WS_STATES >> st) & 1u) && level_loaded();
+}
+
+/* Tell the runtime which state values are presented 16:9 right now: the
+ * wide states once a level is loaded, none before. */
+static void update_state_gate(void) {
+    static const uint32_t never = 0xFFFFFFFFu;
+    uint32_t wide[32];
+    int n = 0;
+    if (level_loaded())
+        for (uint32_t i = 0; i < 32u; ++i)
+            if ((SPYRO_WS_STATES >> i) & 1u) wide[n++] = i;
+    if (n) gpu_ws_set_gameplay_state_gate(SPYRO_WS_STATE_ADDR, wide, n);
+    else gpu_ws_set_gameplay_state_gate(SPYRO_WS_STATE_ADDR, &never, 1);
 }
 
 static uint32_t s_last_state = 0xFFFFFFFFu;
@@ -100,12 +130,14 @@ static void spyro_widescreen_camera(struct CPUState* cpu, uint32_t address) {
 
 static void spyro_widescreen_activate(void) {
     (void)psx_mod_set_fixed_display_aspect(16, 9);
-    g_psx_display_crop_rows = spyro_crop_rows();   /* 0 on PAL */
     s_applied = 0;
+    update_state_gate();
 }
 
 static void spyro_widescreen_vblank(void) {
     gte_set_display_aspect(4, 3);
+    update_state_gate();
+    g_psx_display_crop_rows = (in_gameplay() || g_spyro_crop_user) ? spyro_crop_rows() : 0;
     log_state_change();
     if (s_applied && !in_gameplay()) {    /* paused with a widened camera */
         scale_row0(s_base + (uint32_t)(SPYRO_WS_MATRIX_A), 4096, s_applied);

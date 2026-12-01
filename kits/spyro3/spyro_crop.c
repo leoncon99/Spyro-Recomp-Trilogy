@@ -18,7 +18,13 @@ extern int g_psx_display_crop_rows;
 
 int spyro_crop_rows(void) { return SPYRO_CROP_ROWS; }
 
+/* The player's choice, kept apart from g_psx_display_crop_rows because
+ * widescreen (spyro_widescreen.c) hides the bars in 16:9 scenes on its own
+ * and goes back to this choice in 4:3 scenes. */
+int g_spyro_crop_user;
+
 static void spyro_crop_activate(void) {
+    g_spyro_crop_user = 1;
     g_psx_display_crop_rows = SPYRO_CROP_ROWS;
 }
 

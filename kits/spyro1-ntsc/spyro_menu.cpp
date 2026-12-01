@@ -17,6 +17,7 @@
 #include "savestate.h"
 
 extern "C" int g_psx_display_crop_rows;   // framework patch level 8 (gpu.c)
+extern "C" int g_spyro_crop_user;          // spyro_crop.c
 extern "C" int spyro_crop_rows(void);     // spyro_crop.c
 #define SPYRO_HAS_SAVESTATE 1
 #endif
@@ -387,6 +388,7 @@ int spyro_session_set(int setting, int value) {
     if (setting == kSessionCropBorders) {
         if (!crop_offered()) return 0;
         if (!feature_set("spyro.crop-borders", "crop-borders", value ? 1 : 0)) return 0;
+        g_spyro_crop_user = value ? 1 : 0;
         g_psx_display_crop_rows = value ? spyro_crop_rows() : 0;   // live, no restart
         return 1;
     }
