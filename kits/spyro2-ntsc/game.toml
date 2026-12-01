@@ -56,7 +56,10 @@ required_tracks = 1
 required_disc_fp = "114d3c7919b59290b573c438b8f21f54b7cf079d035c5faa2d1cd2ccdd765d84"
 
 # Optional widescreen (feature spyro.widescreen, off by default). Inert at 4:3.
+# Wide only in gameplay (game state word 0); title, menus and pause stay 4:3.
 [widescreen]
+gameplay_state_addr = "0x800681C8"
+gameplay_state_values = ["0x0"]
 gte_game_mode = true
 native_wide = false
 auto_ui_squash = true

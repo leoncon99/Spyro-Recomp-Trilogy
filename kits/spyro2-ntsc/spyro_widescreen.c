@@ -10,11 +10,22 @@
  * stretched to 16:9. The runtime's own GTE squash stays off, since the camera
  * already carries it.
  *
+ * Only in gameplay (SPYRO_WS_STATE_ADDR holds 0): the title screen, menus
+ * and the pause screen keep the original 4:3 camera (they show props that
+ * were never meant to be seen at the sides), and the runtime presents those
+ * frames 4:3 too ([widescreen] gameplay_state_addr in game.toml). When the
+ * game leaves gameplay with a widened camera still in place (pause), the
+ * widening is undone so the pause screen's small view is not squeezed.
+ *
+ * NTSC: the black bars at the top and bottom are always hidden in
+ * widescreen (as with "Hide black borders"), so 16:9 fills the screen.
+ *
  * Per kit (compile definitions):
  *   SPYRO_WS_CAMERA_HOOK   address of the instruction after the call
  *   SPYRO_WS_CAMERA_WORD   that instruction word
  *   SPYRO_WS_CAMERA_REG    register holding the camera struct base
  *   SPYRO_WS_MATRIX_A/B    offsets of the two camera matrices from it
+ *   SPYRO_WS_STATE_ADDR    game state word, 0 = gameplay
  */
 #include "mod_plugins.h"
 #include "cpu_state.h"
@@ -27,32 +38,52 @@
 #endif
 
 extern void gte_set_display_aspect(int num, int den);
+extern int g_psx_display_crop_rows;   /* framework patch level 8 */
+extern int spyro_crop_rows(void);     /* spyro_crop.c */
 
 /* Tunable while testing (debug command "spyro_ws"): X scale in 1/4096. */
 static volatile int s_scale = 3072;
 
-static void scale_row0(uint32_t matrix) {
-    if (matrix == 0u) return;
+/* Scale in use on the camera matrices right now (0 = untouched). */
+static int s_applied;
+static uint32_t s_base;
+
+static void scale_row0(uint32_t matrix, int num, int den) {
     for (uint32_t i = 0; i < 3; ++i) {
         const int32_t v = (int16_t)psx_mod_read_half(matrix + 2u * i);
-        psx_mod_write_half(matrix + 2u * i, (uint16_t)(int16_t)((v * s_scale) / 4096));
+        psx_mod_write_half(matrix + 2u * i, (uint16_t)(int16_t)((v * num) / den));
     }
+}
+
+static int in_gameplay(void) {
+    return psx_mod_read_word(SPYRO_WS_STATE_ADDR) == 0u;
 }
 
 static void spyro_widescreen_camera(struct CPUState* cpu, uint32_t address) {
     (void)address;
-    const uint32_t base = cpu->gpr[SPYRO_WS_CAMERA_REG];
-    scale_row0(base + (uint32_t)(SPYRO_WS_MATRIX_A));
-    scale_row0(base + (uint32_t)(SPYRO_WS_MATRIX_B));
+    s_applied = 0;                        /* the game has just rebuilt them */
+    if (!in_gameplay()) return;
+    s_base = cpu->gpr[SPYRO_WS_CAMERA_REG];
+    scale_row0(s_base + (uint32_t)(SPYRO_WS_MATRIX_A), s_scale, 4096);
+    scale_row0(s_base + (uint32_t)(SPYRO_WS_MATRIX_B), s_scale, 4096);
+    s_applied = s_scale;
     psx_mod_counter_add("spyro_ws.camera", 1);
 }
 
 static void spyro_widescreen_activate(void) {
     (void)psx_mod_set_fixed_display_aspect(16, 9);
+    g_psx_display_crop_rows = spyro_crop_rows();   /* 0 on PAL */
+    s_applied = 0;
 }
 
 static void spyro_widescreen_vblank(void) {
     gte_set_display_aspect(4, 3);
+    if (s_applied && !in_gameplay()) {    /* paused with a widened camera */
+        scale_row0(s_base + (uint32_t)(SPYRO_WS_MATRIX_A), 4096, s_applied);
+        scale_row0(s_base + (uint32_t)(SPYRO_WS_MATRIX_B), 4096, s_applied);
+        s_applied = 0;
+        psx_mod_counter_add("spyro_ws.unsquash", 1);
+    }
 }
 
 static int spyro_ws_command(const char* args, char* reply, int cap) {

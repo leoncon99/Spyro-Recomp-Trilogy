@@ -79,7 +79,7 @@ SCHEMA += [
     {"id": "widescreen", "section": "@mod", "mod": ("spyro.widescreen", "widescreen"),
      "games": ("spyro2",), "regions": ("NTSC",), "kind": "bool", "default": False,
      "label": "Widescreen (16:9)", "group": "graphics",
-     "help": "Shows more of the world at the sides. Off keeps the original 4:3 picture."},
+     "help": "Shows more of the world at the sides while playing (menus stay 4:3). Also hides the NTSC black bars. Off keeps the original 4:3 picture."},
 ]
 # Replays: PSXRecomp records every session as a .psxrpl file and says so on
 # start. The app can not play them, so they are off unless switched on.
