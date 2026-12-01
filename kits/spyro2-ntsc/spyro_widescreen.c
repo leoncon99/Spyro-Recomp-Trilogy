@@ -10,7 +10,7 @@
  * stretched to 16:9. The runtime's own GTE squash stays off, since the camera
  * already carries it.
  *
- * Only in gameplay (SPYRO_WS_STATE_ADDR holds 0): the title screen, menus
+ * Only in gameplay (SPYRO_WS_STATES, e.g. 0 = playing, 3 = fade-in): the title screen, menus
  * and the pause screen keep the original 4:3 camera (they show props that
  * were never meant to be seen at the sides), and the runtime presents those
  * frames 4:3 too ([widescreen] gameplay_state_addr in game.toml). When the
@@ -26,12 +26,23 @@
  *   SPYRO_WS_CAMERA_REG    register holding the camera struct base
  *   SPYRO_WS_MATRIX_A/B    offsets of the two camera matrices from it
  *   SPYRO_WS_STATE_ADDR    game state word, 0 = gameplay
+ *   SPYRO_WS_STATES        bit mask of the state values shown wide
+ *                          (bit n = state n); must match the kit's
+ *                          [widescreen] gameplay_state_values
+ *
+ * Testing aid (temporary): every change of the game state is appended to
+ * widescreen-states.log next to the game, so states that should be wide
+ * (e.g. the flying loading screen) can be identified.
  */
 #include "mod_plugins.h"
 #include "cpu_state.h"
 
 #include <stdio.h>
 #include <stdlib.h>
+
+#ifndef SPYRO_WS_STATES
+#define SPYRO_WS_STATES 1u
+#endif
 
 #ifndef SPYRO_WS_CAMERA_HOOK
 #define SPYRO_WS_CAMERA_HOOK 0u
@@ -56,7 +67,24 @@ static void scale_row0(uint32_t matrix, int num, int den) {
 }
 
 static int in_gameplay(void) {
-    return psx_mod_read_word(SPYRO_WS_STATE_ADDR) == 0u;
+    const uint32_t st = psx_mod_read_word(SPYRO_WS_STATE_ADDR);
+    return st < 32u && ((SPYRO_WS_STATES >> st) & 1u);
+}
+
+static uint32_t s_last_state = 0xFFFFFFFFu;
+static uint32_t s_frames;
+
+static void log_state_change(void) {
+    const uint32_t st = psx_mod_read_word(SPYRO_WS_STATE_ADDR);
+    ++s_frames;
+    if (st == s_last_state) return;
+    FILE* f = fopen("widescreen-states.log", "a");
+    if (f) {
+        fprintf(f, "frame %u: state %u -> %u (%s)\n", (unsigned)s_frames,
+                (unsigned)s_last_state, (unsigned)st, in_gameplay() ? "wide" : "4:3");
+        fclose(f);
+    }
+    s_last_state = st;
 }
 
 static void spyro_widescreen_camera(struct CPUState* cpu, uint32_t address) {
@@ -78,6 +106,7 @@ static void spyro_widescreen_activate(void) {
 
 static void spyro_widescreen_vblank(void) {
     gte_set_display_aspect(4, 3);
+    log_state_change();
     if (s_applied && !in_gameplay()) {    /* paused with a widened camera */
         scale_row0(s_base + (uint32_t)(SPYRO_WS_MATRIX_A), 4096, s_applied);
         scale_row0(s_base + (uint32_t)(SPYRO_WS_MATRIX_B), 4096, s_applied);
