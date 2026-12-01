@@ -419,7 +419,12 @@ function renderSettings(values) {
   const box = $("#sheet-content");
   box.innerHTML = "";
   let group = null;
-  for (const s of S.state.settings_schema) {
+  /* Settings of one group stay together, groups in order of first appearance
+     (the schema adds some settings later, e.g. NTSC-only ones). */
+  const schema = S.state.settings_schema;
+  const order = [...new Set(schema.map(s => s.group))];
+  const sorted = order.flatMap(g => schema.filter(s => s.group === g));
+  for (const s of sorted) {
     if (!(s.id in values)) continue;   /* not offered for this game */
     if (s.group !== group) { group = s.group; box.append(h(`<h3>${esc(tt("grp." + group, {}, group))}</h3>`)); }
     const v = values[s.id];
