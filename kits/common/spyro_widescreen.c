@@ -10,12 +10,13 @@
  * stretched to 16:9. The runtime's own GTE squash stays off, since the camera
  * already carries it.
  *
- * Only in gameplay (SPYRO_WS_STATES, e.g. 0 = playing, 3 = fade-in): the title screen, menus
- * and the pause screen keep the original 4:3 camera (they show props that
- * were never meant to be seen at the sides), and the runtime presents those
- * frames 4:3 too ([widescreen] gameplay_state_addr in game.toml). When the
- * game leaves gameplay with a widened camera still in place (pause), the
- * widening is undone so the pause screen's small view is not squeezed.
+ * Wide in every state of SPYRO_WS_STATES once a level is loaded: playing,
+ * conversations, pause, loading flights and fades, so switches between 16:9
+ * and 4:3 stay rare. Only the title screen, the storybook pages and the 3D
+ * cutscenes keep the original 4:3 camera (they show props that were never
+ * meant to be seen at the sides), and the runtime presents those frames
+ * 4:3 too. When the game leaves a wide state with a widened camera still in
+ * place, the widening is undone so the 4:3 view is not squeezed.
  *
  * The kit's [widescreen] gameplay_state_addr is only a fallback: this mod
  * sets the runtime's state gate every frame, so 16:9 frames and the widened
