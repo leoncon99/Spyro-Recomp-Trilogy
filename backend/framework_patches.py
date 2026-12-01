@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-13"
+PATCH_LEVEL = "spyro-patches-14"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -618,6 +618,19 @@ static void spyro_keep_volume(int percent) {
     } catch (...) {
     }
 }'''),
+]
+
+# Level 14: real NTSC frame timing, the same fix as level 5 for PAL. The
+# runtime ran NTSC VBlank at exactly 60.00 Hz (564480 CPU cycles); a real
+# NTSC PS1 runs 263 lines of 3413 dots at 53.693175 MHz = 566204 CPU cycles
+# (59.82 Hz). VBlank was 0.3 % fast against SPU and CD-ROM, so Spyro 2's
+# cutscene speech drifted out of its ring later than on PAL (about when Ripto
+# starts talking in the opening). Host pacing follows the same rate.
+PATCHES += [
+    (_VT, '#define PSX_VBLANK_CYCLES_NTSC   564480u  /* 33.8688 MHz / 60 Hz */',
+     '#define PSX_VBLANK_CYCLES_NTSC   566204u  /* real NTSC: 263 x 3413 dots @ 53.693175 MHz = 59.82 Hz */'),
+    (_MAIN, 'static constexpr double PSX_FRAME_PERIOD_MS = 1000.0 / 59.94;',
+     'static constexpr double PSX_FRAME_PERIOD_MS = 1000.0 * 566204.0 / 33868800.0;  /* real NTSC, 59.82 Hz */'),
 ]
 
 def apply(root: Path) -> None:
