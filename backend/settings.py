@@ -75,6 +75,11 @@ SCHEMA += [
      "label": "Hide black borders", "group": "graphics",
      "help": "The NTSC versions leave thin black bars at the top and bottom (hidden on old TVs). "
              "This hides them and stretches the picture slightly in height to fill 4:3, like a CRT did."},
+    # Widescreen pilot: Spyro 2 NTSC only for now (kits/common/spyro_widescreen.c).
+    {"id": "widescreen", "section": "@mod", "mod": ("spyro.widescreen", "widescreen"),
+     "games": ("spyro2",), "regions": ("NTSC",), "kind": "bool", "default": False,
+     "label": "Widescreen (16:9)", "group": "graphics",
+     "help": "Shows more of the world at the sides. Off keeps the original 4:3 picture."},
 ]
 # Replays: PSXRecomp records every session as a .psxrpl file and says so on
 # start. The app can not play them, so they are off unless switched on.
