@@ -9,6 +9,8 @@ through static recompilation ([PSXRecomp](https://github.com/mstan/psxrecomp)),
 and launches them. This repository contains **no game data, no game code and
 no prebuilt games** – everything is created on your PC from your images.
 
+**[⬇ Download the latest version](https://github.com/leoncon99/Spyro-Recomp-Trilogy/releases/latest)**
+
 ![Library](docs/screenshots/library.png)
 
 ## Features
@@ -80,7 +82,8 @@ Images as `.cue` + `.bin` (Redump dumps). For the PAL versions of Spyro 2 and
 
 ## Usage
 
-1. Download the latest ZIP from [Releases](https://github.com/leoncon99/Spyro-Recomp-Trilogy/releases)
+1. Download the latest ZIP from the
+   [latest release](https://github.com/leoncon99/Spyro-Recomp-Trilogy/releases/latest)
    and extract it, or package the app yourself (see below).
 2. Run `Spyro Recomp Trilogy.exe` → **Start setup** → choose your images →
    **Build games**. On first use the app downloads its tools once (Python,
