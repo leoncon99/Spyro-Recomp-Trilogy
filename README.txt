@@ -60,6 +60,10 @@ Keys in the game
 Replays: PSXRecomp can save each session as a replay file in the game's
 saves\replays folder. This is off; switch it on in Settings > Assists.
 
+Widescreen: Settings > Graphics > "Widescreen (16:9)" (off by default, also in
+the in-game menu). Shows more of the world at the sides; title screens,
+storybook pages and cutscenes stay 4:3.
+
 NTSC versions: thin black bars at the top and bottom are how the games draw
 their picture. To hide them and fill 4:3: Settings > Graphics > "Hide black
 borders" (also in the in-game menu).

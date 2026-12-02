@@ -38,10 +38,6 @@
  *   SPYRO_WS_STATES        bit mask of the state values shown wide
  *                          (bit n = state n); must match the kit's
  *                          [widescreen] gameplay_state_values
- *
- * Testing aid (temporary): every change of the game state is appended to
- * widescreen-states.log next to the game, so states that should be wide
- * (e.g. the flying loading screen) can be identified.
  */
 #include "mod_plugins.h"
 #include "cpu_state.h"
@@ -103,22 +99,6 @@ static void update_state_gate(void) {
     else gpu_ws_set_gameplay_state_gate(SPYRO_WS_STATE_ADDR, &never, 1);
 }
 
-static uint32_t s_last_state = 0xFFFFFFFFu;
-static uint32_t s_frames;
-
-static void log_state_change(void) {
-    const uint32_t st = psx_mod_read_word(SPYRO_WS_STATE_ADDR);
-    ++s_frames;
-    if (st == s_last_state) return;
-    FILE* f = fopen("widescreen-states.log", "a");
-    if (f) {
-        fprintf(f, "frame %u: state %u -> %u (%s)\n", (unsigned)s_frames,
-                (unsigned)s_last_state, (unsigned)st, in_gameplay() ? "wide" : "4:3");
-        fclose(f);
-    }
-    s_last_state = st;
-}
-
 static void spyro_widescreen_camera(struct CPUState* cpu, uint32_t address) {
     (void)address;
     s_applied = 0;                        /* the game has just rebuilt them */
@@ -145,7 +125,6 @@ static void spyro_widescreen_vblank(void) {
     gte_set_display_aspect(4, 3);
     update_state_gate();
     g_psx_display_crop_rows = (in_gameplay() || g_spyro_crop_user) ? spyro_crop_rows() : 0;
-    log_state_change();
     if (s_applied && !in_gameplay()) {    /* paused with a widened camera */
         scale_row0(s_base + (uint32_t)(SPYRO_WS_MATRIX_A), 4096, s_applied);
         scale_row0(s_base + (uint32_t)(SPYRO_WS_MATRIX_B), 4096, s_applied);

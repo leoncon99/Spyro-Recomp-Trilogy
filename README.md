@@ -25,6 +25,11 @@ no prebuilt games** – everything is created on your PC from your images.
   or match your monitor), antialiasing, texture filtering, picture scaling,
   dithering, CRT filter and scanlines, wobble fix (PGXP, experimental),
   volume, and keyboard and controller bindings.
+- **Widescreen (16:9)** (off by default, all games and versions): shows more
+  of the world at the sides while playing, in conversations, the pause menu
+  and loading flights. Title screens, storybook pages and cutscenes stay 4:3,
+  so nothing odd shows up at their edges. On NTSC the black bars are hidden
+  in 16:9.
 - **Hide black borders** (NTSC versions): the NTSC games leave thin black bars
   at the top and bottom that a CRT TV hid. This option removes them and fills
   a 4:3 picture, like a CRT did. Off by default.
@@ -37,7 +42,7 @@ no prebuilt games** – everything is created on your PC from your images.
 - **Rewind** (off by default, Settings → Assists): F8 or Select+R3 shows the
   last 12 seconds as a film strip – pick a moment and carry on from there.
 - **Frame-rate display and replays** (both off by default, Settings →
-  Assists): show the frame rate from the start, or let PSXRecomp save each
+  Display and Assists): show the frame rate from the start, or let PSXRecomp save each
   session as a replay file in the game's `saves\replays` folder.
 - **Safe saves:** memory cards live outside the build folders, so rebuilding or
   updating never touches them. Each version (PAL / NTSC) has its own cards.
@@ -125,7 +130,7 @@ Esc / ○ closes.
   0.8.3 on, but a separate folder is the safe place.
 - **Frame rate:** the games run their original logic, so they run at the
   original rate – 30 fps (NTSC) or 25 fps (PAL) – at any resolution.
-- **Not included (yet):** widescreen, 60 fps, a free camera on the right stick,
+- **Not included (yet):** 60 fps, a free camera on the right stick,
   and versions for Linux / Steam Deck. These are ideas for later, without a
   date.
 
