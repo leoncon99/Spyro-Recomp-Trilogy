@@ -8,13 +8,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-14"
+PATCH_LEVEL = "spyro-patches-16"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
 # In-game menu: route every visible string through an optional translator that
 # the game sets (spyro_menu.cpp). Without a translator nothing changes.
-PATCHES: list[tuple[str, str, str]] = [
+PATCHES: list[tuple[str, "str | tuple[str, ...]", str]] = [
     (_RT, '#include <cstring>\n\nnamespace {\n',
      '#include <cstring>\n\n'
      'extern "C" {\n'
@@ -633,19 +633,576 @@ PATCHES += [
      'static constexpr double PSX_FRAME_PERIOD_MS = 1000.0 * 566204.0 / 33868800.0;  /* real NTSC, 59.82 Hz */'),
 ]
 
+# Level 15: the in-game menu offers the same settings as the app, in the same
+# sections and order and with the same choices, and every change is saved to
+# the same file the app reads (settings.toml, mods/state.toml or the frame-rate
+# file). New rows: Show frame rate (session 102) and Rewind (103); the CRT
+# filter, resolution, texture, scaling and dithering rows get the app's
+# choices; antialiasing and dithering are kept (they were session-only), and
+# so is the volume. Renderer and thread rows (not app settings) are left out,
+# and rows the game does not offer (widescreen, black borders) are hidden.
+_L15_LOOK_OLD = """/* ---- Spyro Trilogy: look rows on the player settings (settings.toml) ---- */
+std::atomic<int> g_spyro_sess_ires{-1};
+const int kSpyroIresScale[] = {1, 2, 3, 4, 5, 6, 8};
+std::string spyro_setting(const PSXRecompV4::UserSettings& us, const char* key) {
+    const auto it = us.extra_player_settings.find(key);
+    return it == us.extra_player_settings.end() ? std::string() : it->second;
+}
+bool spyro_saved_row(int setting) {
+    return setting == PSX_MENU_SESSION_PGXP || setting == PSX_MENU_SESSION_CRT_FILTER ||
+           setting == PSX_MENU_SESSION_SCANLINES || setting == PSX_MENU_SESSION_SMOOTHING ||
+           setting == PSX_MENU_SESSION_TEXTURE_FILTERING;
+}
+/* 1 = handled (value in *out), 0 = not one of ours. */
+int spyro_look_get(int setting, int* out) {
+    if (setting == PSX_MENU_SESSION_INTERNAL_RESOLUTION) {
+        const int scale = g_video_scale > 0 ? g_video_scale : 1;
+        int best = 0;
+        for (int i = 1; i < 7; ++i)
+            if (std::abs(kSpyroIresScale[i] - scale) < std::abs(kSpyroIresScale[best] - scale)) best = i;
+        *out = best;
+        return 1;
+    }
+    if (!spyro_saved_row(setting)) return 0;
+    PSXRecompV4::UserSettings us;
+    try {
+        if (!g_overlay_settings_path.empty()) us = PSXRecompV4::load_user_settings(g_overlay_settings_path);
+    } catch (...) {
+    }
+    switch (setting) {
+    case PSX_MENU_SESSION_PGXP: *out = spyro_setting(us, "video.geometry_correction") == "true"; break;
+    case PSX_MENU_SESSION_CRT_FILTER: {
+        const std::string v = spyro_setting(us, "video.crt_filter");
+        *out = !v.empty() && v != "raw";
+        break;
+    }
+    case PSX_MENU_SESSION_SCANLINES: *out = spyro_setting(us, "video.scanlines") == "true"; break;
+    case PSX_MENU_SESSION_SMOOTHING: {
+        const std::string v = spyro_setting(us, "video.antialiasing");
+        *out = v == "true" ? 1 : v == "false" ? 2 : 0;
+        break;
+    }
+    default: {
+        const std::string v = spyro_setting(us, "video.texture_filtering");
+        *out = v == "nearest" ? 1 : (v == "bilinear" || v == "stable") ? 2 : v == "xbr" ? 3 : 0;
+    }
+    }
+    return 1;
+}
+/* -1 = not ours; else the session_set result. */
+int spyro_look_set(int setting, int value) {
+    if (setting == PSX_MENU_SESSION_INTERNAL_RESOLUTION) {
+        if (value < 0 || value > 6) return 0;
+        g_spyro_sess_ires = value;              /* applied live on the main thread */
+        return 1;
+    }
+    if (!spyro_saved_row(setting)) return -1;
+    if (psx_netplay_active() || g_overlay_settings_path.empty()) return 0;
+    try {
+        PSXRecompV4::UserSettings us = PSXRecompV4::load_user_settings(g_overlay_settings_path);
+        auto& x = us.extra_player_settings;
+        switch (setting) {
+        case PSX_MENU_SESSION_PGXP:
+            x["video.geometry_correction"] = value ? "true" : "false";
+            x["video.perspective_texturing"] = value ? "true" : "false";
+            break;
+        case PSX_MENU_SESSION_CRT_FILTER: x["video.crt_filter"] = value ? "crt" : "raw"; break;
+        case PSX_MENU_SESSION_SCANLINES:
+            x["video.scanlines"] = value ? "true" : "false";
+            /* Spyro Recomp Trilogy: the menu's choice wins over an earlier F6. */
+#ifdef _WIN32
+            _putenv_s("PSX_SCANLINES", value ? "1" : "0");
+#else
+            setenv("PSX_SCANLINES", value ? "1" : "0", 1);
+#endif
+            break;
+        case PSX_MENU_SESSION_SMOOTHING:
+            if (value == 0) x.erase("video.antialiasing");
+            else x["video.antialiasing"] = value == 1 ? "true" : "false";
+            break;
+        default: {
+            static const char* const kTex[] = {nullptr, "nearest", "bilinear", "xbr"};
+            if (value < 0 || value > 3) return 0;
+            if (!kTex[value]) x.erase("video.texture_filtering");
+            else x["video.texture_filtering"] = kTex[value];
+        }
+        }
+        if (!PSXRecompV4::save_user_settings(g_overlay_settings_path, us)) return 0;
+    } catch (...) {
+        return 0;
+    }
+    return PSX_MENU_SESSION_AT_RESTART;
+}
+"""
+_L15_LOOK_NEW = """/* ---- Spyro Trilogy: look rows on the player settings (settings.toml) ---- */
+/* Level 15: every row offers the app's choices in the app's order and keeps
+ * the same settings.toml key, so the app and the in-game menu always agree. */
+std::atomic<int> g_spyro_sess_ires{-1};
+const char* const kSpyroIres[] = {"1x", "2x", "3x", "4x", "6x", "8x", "9x", "display", "auto"};
+constexpr int kSpyroIresCount = 9;
+const char* const kSpyroCrt[] = {"raw", "crt", "composite", "trinitron"};
+const char* const kSpyroTex[] = {"nearest", "stable", "bilinear", "xbr"};
+const char* const kSpyroAa[] = {"off", "fxaa", "fxaa_hq"};
+const char* const kSpyroDither[] = {"on", "fine", "off"};
+const int kSpyroDitherRuntime[] = {1, 2, 0};   /* g_video_dithering: 0 off, 1 console, 2 fine */
+std::string spyro_setting(const PSXRecompV4::UserSettings& us, const char* key) {
+    const auto it = us.extra_player_settings.find(key);
+    return it == us.extra_player_settings.end() ? std::string() : it->second;
+}
+int spyro_index(const std::string& v, const char* const* ids, int n, int fallback) {
+    for (int i = 0; i < n; ++i)
+        if (v == ids[i]) return i;
+    return fallback;
+}
+bool spyro_saved_row(int setting) {
+    return setting == PSX_MENU_SESSION_PGXP || setting == PSX_MENU_SESSION_CRT_FILTER ||
+           setting == PSX_MENU_SESSION_SCANLINES || setting == PSX_MENU_SESSION_SMOOTHING ||
+           setting == PSX_MENU_SESSION_TEXTURE_FILTERING || setting == PSX_MENU_SESSION_ANTIALIASING ||
+           setting == PSX_MENU_SESSION_DITHERING;
+}
+/* The resolution the session runs at, as one of the app's choices. */
+int spyro_ires_now(void) {
+    if (g_video_dynres || psx_ir_is_auto(g_video_internal_res)) return 8;
+    const char* id = psx_ir_id_for(g_video_internal_res);
+    if (!id) return 0;
+    const int i = spyro_index(id, kSpyroIres, kSpyroIresCount, -1);
+    if (i >= 0) return i;
+    if (!std::strcmp(id, "5x")) return 3;    /* an older choice: the nearest one */
+    if (!std::strcmp(id, "7x")) return 4;
+    return 6;
+}
+/* 1 = handled (value in *out), 0 = not one of ours. */
+int spyro_look_get(int setting, int* out) {
+    if (setting == PSX_MENU_SESSION_INTERNAL_RESOLUTION) {
+        const int posted = g_spyro_sess_ires.load();
+        *out = posted >= 0 ? posted : spyro_ires_now();
+        return 1;
+    }
+    if (!spyro_saved_row(setting)) return 0;
+    PSXRecompV4::UserSettings us;
+    try {
+        if (!g_overlay_settings_path.empty()) us = PSXRecompV4::load_user_settings(g_overlay_settings_path);
+    } catch (...) {
+    }
+    switch (setting) {
+    case PSX_MENU_SESSION_PGXP: *out = spyro_setting(us, "video.geometry_correction") == "true"; break;
+    case PSX_MENU_SESSION_CRT_FILTER: *out = spyro_index(spyro_setting(us, "video.crt_filter"), kSpyroCrt, 4, 0); break;
+    case PSX_MENU_SESSION_SCANLINES: *out = spyro_setting(us, "video.scanlines") == "true"; break;
+    case PSX_MENU_SESSION_SMOOTHING:             /* unset: the runtime scales smoothly */
+        *out = spyro_setting(us, "video.antialiasing") == "false" ? 0 : 1;
+        break;
+    case PSX_MENU_SESSION_ANTIALIASING:
+        *out = spyro_index(spyro_setting(us, "video.antialiasing_mode"), kSpyroAa, 3,
+                           g_video_post_aa >= 0 && g_video_post_aa <= 2 ? g_video_post_aa : 0);
+        break;
+    case PSX_MENU_SESSION_DITHERING:
+        *out = spyro_index(spyro_setting(us, "video.dithering"), kSpyroDither, 3,
+                           g_video_dithering == 0 ? 2 : g_video_dithering == 2 ? 1 : 0);
+        break;
+    default: *out = spyro_index(spyro_setting(us, "video.texture_filtering"), kSpyroTex, 4, 0);
+    }
+    return 1;
+}
+/* -1 = not ours; else the session_set result. */
+int spyro_look_set(int setting, int value) {
+    if (setting == PSX_MENU_SESSION_INTERNAL_RESOLUTION) {
+        if (value < 0 || value >= kSpyroIresCount) return 0;
+        g_spyro_sess_ires = value;              /* applied live on the main thread */
+        return 1;
+    }
+    if (!spyro_saved_row(setting)) return -1;
+    if (psx_netplay_active() || g_overlay_settings_path.empty()) return 0;
+    int rc = PSX_MENU_SESSION_AT_RESTART;
+    try {
+        PSXRecompV4::UserSettings us = PSXRecompV4::load_user_settings(g_overlay_settings_path);
+        auto& x = us.extra_player_settings;
+        switch (setting) {
+        case PSX_MENU_SESSION_PGXP:
+            x["video.geometry_correction"] = value ? "true" : "false";
+            x["video.perspective_texturing"] = value ? "true" : "false";
+            break;
+        case PSX_MENU_SESSION_CRT_FILTER:
+            if (value < 0 || value > 3) return 0;
+            x["video.crt_filter"] = kSpyroCrt[value];
+            break;
+        case PSX_MENU_SESSION_SCANLINES:
+            x["video.scanlines"] = value ? "true" : "false";
+            /* Spyro Recomp Trilogy: the menu's choice wins over an earlier F6. */
+#ifdef _WIN32
+            _putenv_s("PSX_SCANLINES", value ? "1" : "0");
+#else
+            setenv("PSX_SCANLINES", value ? "1" : "0", 1);
+#endif
+            break;
+        case PSX_MENU_SESSION_SMOOTHING: x["video.antialiasing"] = value ? "true" : "false"; break;
+        case PSX_MENU_SESSION_ANTIALIASING:      /* live, and kept */
+            if (value < 0 || value > 2) return 0;
+            x["video.antialiasing_mode"] = kSpyroAa[value];
+            g_ovl_sess_aa = value;
+            rc = 1;
+            break;
+        case PSX_MENU_SESSION_DITHERING:         /* live, and kept */
+            if (value < 0 || value > 2) return 0;
+            x["video.dithering"] = kSpyroDither[value];
+            g_ovl_sess_dither = kSpyroDitherRuntime[value];
+            rc = 1;
+            break;
+        default:
+            if (value < 0 || value > 3) return 0;
+            x["video.texture_filtering"] = kSpyroTex[value];
+        }
+        if (!PSXRecompV4::save_user_settings(g_overlay_settings_path, us)) return 0;
+    } catch (...) {
+        return 0;
+    }
+    return rc;
+}
+/* Main thread: a resolution picked in the menu applies now and is saved the
+ * way the app saves it (one id, no separate dynamic-resolution key). */
+void spyro_ires_service(void) {
+    const int ires = g_spyro_sess_ires.exchange(-1);
+    if (ires < 0 || ires >= kSpyroIresCount) return;
+    PsxHostVideoSettings next;
+    psx_video_current(&next);
+    int value = PSX_IR_SCALE(1);
+    for (int i = 0; i < PSX_IR_PRESET_COUNT; ++i)
+        if (!std::strcmp(k_psx_ir_presets[i].id, kSpyroIres[ires])) value = k_psx_ir_presets[i].value;
+    next.internal_resolution = value;
+    (void)psx_video_apply_live(&next);
+    if (g_overlay_settings_path.empty() || psx_netplay_active()) return;
+    try {
+        PSXRecompV4::UserSettings us = PSXRecompV4::load_user_settings(g_overlay_settings_path);
+        us.extra_player_settings["video.internal_resolution"] = kSpyroIres[ires];
+        us.extra_player_settings.erase("video.dynamic_resolution");
+        (void)PSXRecompV4::save_user_settings(g_overlay_settings_path, us);
+    } catch (...) {
+    }
+}
+/* Spyro Recomp Trilogy: the frame-rate display (102) and rewind (103) rows. */
+constexpr int kSpyroSessionFps = 102;
+constexpr int kSpyroSessionRewind = 103;
+std::atomic<int> g_spyro_sess_fps{-1}, g_spyro_sess_rewind{-1};
+void spyro_fps_service(void) {
+    const int fps = g_spyro_sess_fps.exchange(-1);
+    if (fps >= 0 && (fps != 0) != (fps_telemetry_enabled() != 0)) fps_telemetry_toggle();
+}
+int spyro_rewind_saved(void) {
+    const int posted = g_spyro_sess_rewind.load();
+    if (posted >= 0) return posted;
+    PSXRecompV4::UserSettings us;
+    try {
+        if (!g_overlay_settings_path.empty()) us = PSXRecompV4::load_user_settings(g_overlay_settings_path);
+    } catch (...) {
+    }
+    const int on = spyro_setting(us, "video.rewind") == "true" ? 1 : 0;
+    g_spyro_sess_rewind = on;     /* read settings.toml once per session */
+    return on;
+}
+int spyro_rewind_set(int value) {
+    if (psx_netplay_active() || g_overlay_settings_path.empty()) return 0;
+    try {
+        PSXRecompV4::UserSettings us = PSXRecompV4::load_user_settings(g_overlay_settings_path);
+        us.extra_player_settings["video.rewind"] = value ? "true" : "false";
+        if (!PSXRecompV4::save_user_settings(g_overlay_settings_path, us)) return 0;
+    } catch (...) {
+        return 0;
+    }
+    g_spyro_sess_rewind = value ? 1 : 0;
+    return (value != 0) == (g_rewind_enabled != 0) ? 1 : PSX_MENU_SESSION_AT_RESTART;
+}
+"""
+_L15_PROV_ROWS_OLD = """const char *const kIresChoices[] = {"1x (Native)", "2x", "3x", "4x", "5x", "6x", "8x"};
+const char *const kAaChoices[] = {"Off", "FXAA", "FXAA (high quality)"};
+const char *const kSmoothChoices[] = {"Game default", "Smooth", "Sharp"};
+const char *const kTextureChoices[] = {"Game default", "Nearest", "Bilinear", "xBR"};
+const char *const kDitherChoices[] = {"Off (true colour)", "Console", "Fine"};
+enum { REINSERT, CONTROLLER_PORT, LOOK_FIRST };
+const RecompRuntimeUiItem g_session_rows[] = {
+    {"media.reinsert", "Disc", "Reinsert current disc", "Open and close the lid with the same disc.",
+     RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, nullptr, 0, nullptr},
+    {"input.controller_port", "Input", "Controller 1 port",
+     "Move controller 1 to console port 2 or back, as if the plug were moved. Some games ask for it.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 1, 1, kPortChoices, 2, nullptr},
+    // Look rows: only when the runtime has them (PSX_MENU_HOST_HAS_LOOK_ROWS).
+    {"system.restart_game", "System", "Restart game",
+     "Reset the console: the game starts again from its boot screen. Unsaved progress is lost.",
+     RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, nullptr, 0, nullptr},
+    {"graphics.internal_resolution", "Graphics", "Internal resolution",
+     "Render the 3D picture at a higher scale. Higher is sharper and uses more GPU.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 6, 1, kIresChoices, 7, nullptr},
+    {"graphics.pgxp", "Graphics", "PGXP precision",
+     "Steadier 3D: polygons stop wobbling and textures stop warping. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"graphics.widescreen", "Graphics", "Widescreen (16:9)",
+     "Shows more of the world at the sides. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"graphics.antialiasing", "Graphics", "Antialiasing",
+     "Smooth jagged edges of the finished picture.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 2, 1, kAaChoices, 3, nullptr},
+    {"graphics.crt_filter", "Graphics", "CRT filter",
+     "A period TV look (colour and scanlines). Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"display.scanlines", "Display", "Scanlines",
+     "Dark gaps between display lines, like a CRT. Uses the CRT filter.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"display.smoothing", "Display", "Smoothing",
+     "How the picture is scaled to the window: Smooth blends pixels, Sharp keeps hard edges.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 2, 1, kSmoothChoices, 3, nullptr},
+    {"display.texture_filtering", "Display", "Texture filtering",
+     "Nearest is the console's look; Bilinear softens; xBR rounds pixel-art edges.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 3, 1, kTextureChoices, 4, nullptr},
+    {"display.crop_borders", "Display", "Hide black borders",
+     "Hides the thin black bars at the top and bottom and fills 4:3, like a CRT did.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"display.dithering", "Display", "Dithering",
+     "The console's dither pattern. Off shows true colour; Fine dithers at the internal resolution.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 2, 1, kDitherChoices, 3, nullptr},
+};
+"""
+_L15_PROV_ROWS_NEW = """/* Spyro Recomp Trilogy (level 15): the same settings, sections, order and
+ * choices as the app's game settings (backend/settings.py). */
+const char *const kIresChoices[] = {"Original (1×)", "2×", "3× (≈ 720p)", "4× (≈ 1080p)", "6× (≈ 1440p)",
+                                    "8×", "9× (≈ 4K)", "Match monitor", "Automatic (dynamic)"};
+const char *const kAaChoices[] = {"Off", "FXAA", "FXAA (high quality)"};
+const char *const kSmoothChoices[] = {"Sharp (original pixels)", "Smooth"};
+const char *const kTextureChoices[] = {"Original (sharp, pixelated)", "Smooth (3D world only)",
+                                       "Smooth (everything)", "xBR (upscaled)"};
+const char *const kDitherChoices[] = {"Original (like the console)", "Fine", "Off (true colour)"};
+const char *const kCrtChoices[] = {"Off (clean picture)", "CRT TV", "Composite cable", "Trinitron"};
+enum { REINSERT, CONTROLLER_PORT, LOOK_FIRST };
+const RecompRuntimeUiItem g_session_rows[] = {
+    {"media.reinsert", "Disc", "Reinsert current disc", "Open and close the lid with the same disc.",
+     RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, nullptr, 0, nullptr},
+    {"input.controller_port", "Input", "Controller 1 port",
+     "Move controller 1 to console port 2 or back, as if the plug were moved. Some games ask for it.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 1, 1, kPortChoices, 2, nullptr},
+    // Look rows: only when the runtime has them (PSX_MENU_HOST_HAS_LOOK_ROWS).
+    {"system.restart_game", "System", "Restart game",
+     "Reset the console: the game starts again from its boot screen. Unsaved progress is lost.",
+     RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, nullptr, 0, nullptr},
+    {"display.show_fps", "Display", "Show frame rate",
+     "Shows the frame rate in the corner. F in the game switches it too.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"graphics.internal_resolution", "Graphics", "Internal resolution",
+     "How sharply the 3D world is rendered. Higher is sharper and needs more GPU power.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 8, 1, kIresChoices, 9, nullptr},
+    {"graphics.widescreen", "Graphics", "Widescreen (16:9)",
+     "Shows more of the world at the sides. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"display.crop_borders", "Graphics", "Hide black borders",
+     "Hides the thin black bars at the top and bottom and fills 4:3, like a CRT did.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"display.texture_filtering", "Graphics", "Textures",
+     "\\"Smooth (3D world only)\\" smooths the landscape but keeps text and menus sharp. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 3, 1, kTextureChoices, 4, nullptr},
+    {"display.smoothing", "Graphics", "Picture scaling",
+     "How the picture is scaled to your screen. Sharp keeps the original hard pixel edges. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 1, 1, kSmoothChoices, 2, nullptr},
+    {"graphics.antialiasing", "Graphics", "Antialiasing",
+     "Smooths jagged edges.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 2, 1, kAaChoices, 3, nullptr},
+    {"display.dithering", "Graphics", "Dithering",
+     "The console's fine dot pattern that smooths colour gradients. Off shows true colour.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 2, 1, kDitherChoices, 3, nullptr},
+    {"graphics.pgxp", "Graphics", "Wobble fix (PGXP, experimental)",
+     "Experimental: in the Spyro games it only steadies some polygon edges. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"graphics.crt_filter", "Retro", "Retro screen",
+     "Simulates how the game looked on a TV back then. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 3, 1, kCrtChoices, 4, nullptr},
+    {"display.scanlines", "Retro", "Scanlines",
+     "Dark lines like on old TVs. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"assist.rewind", "Assists", "Rewind",
+     "F8 or Select + R3 shows the last 12 seconds; pick a moment and load it. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+};
+"""
+_L15_PROV_ROWS_OLD_FRESH = """const char *const kIresChoices[] = {"1x (Native)", "2x", "3x", "4x", "5x", "6x", "8x"};
+const char *const kAaChoices[] = {"Off", "FXAA", "FXAA (high quality)"};
+const char *const kSmoothChoices[] = {"Game default", "Smooth", "Sharp"};
+const char *const kTextureChoices[] = {"Game default", "Nearest", "Bilinear", "xBR"};
+const char *const kDitherChoices[] = {"Off (true colour)", "Console", "Fine"};
+enum { REINSERT, CONTROLLER_PORT, LOOK_FIRST };
+const RecompRuntimeUiItem g_session_rows[] = {
+    {"media.reinsert", "Disc", "Reinsert current disc", "Open and close the lid with the same disc.",
+     RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, nullptr, 0, nullptr},
+    {"input.controller_port", "Input", "Controller 1 port",
+     "Move controller 1 to console port 2 or back, as if the plug were moved. Some games ask for it.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 1, 1, kPortChoices, 2, nullptr},
+    // Look rows: only when the runtime has them (PSX_MENU_HOST_HAS_LOOK_ROWS).
+    {"system.restart_game", "System", "Restart game",
+     "Reset the console: the game starts again from its boot screen. Unsaved progress is lost.",
+     RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, nullptr, 0, nullptr},
+    {"graphics.internal_resolution", "Graphics", "Internal resolution",
+     "Render the 3D picture at a higher scale. Higher is sharper and uses more GPU.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 6, 1, kIresChoices, 7, nullptr},
+    {"graphics.pgxp", "Graphics", "PGXP precision",
+     "Steadier 3D: polygons stop wobbling and textures stop warping. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"graphics.antialiasing", "Graphics", "Antialiasing",
+     "Smooth jagged edges of the finished picture.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 2, 1, kAaChoices, 3, nullptr},
+    {"graphics.crt_filter", "Graphics", "CRT filter",
+     "A period TV look (colour and scanlines). Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"display.scanlines", "Display", "Scanlines",
+     "Dark gaps between display lines, like a CRT. Uses the CRT filter.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"display.smoothing", "Display", "Smoothing",
+     "How the picture is scaled to the window: Smooth blends pixels, Sharp keeps hard edges.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 2, 1, kSmoothChoices, 3, nullptr},
+    {"display.texture_filtering", "Display", "Texture filtering",
+     "Nearest is the console's look; Bilinear softens; xBR rounds pixel-art edges.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 3, 1, kTextureChoices, 4, nullptr},
+    {"display.crop_borders", "Display", "Hide black borders",
+     "Hides the thin black bars at the top and bottom and fills 4:3, like a CRT did.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"display.dithering", "Display", "Dithering",
+     "The console's dither pattern. Off shows true colour; Fine dithers at the internal resolution.",
+     RECOMP_RUNTIME_UI_CHOICE, 0, 2, 1, kDitherChoices, 3, nullptr},
+};
+"""
+_L15_PROV_LOOK_OLD_FRESH = """    static const struct { const char *key; int setting; } kLook[] = {
+        {"system.restart_game", PSX_MENU_SESSION_RESTART_GAME},
+        {"graphics.internal_resolution", PSX_MENU_SESSION_INTERNAL_RESOLUTION},
+        {"graphics.pgxp", PSX_MENU_SESSION_PGXP},
+        {"graphics.antialiasing", PSX_MENU_SESSION_ANTIALIASING},
+        {"graphics.crt_filter", PSX_MENU_SESSION_CRT_FILTER},
+        {"display.scanlines", PSX_MENU_SESSION_SCANLINES},
+        {"display.smoothing", PSX_MENU_SESSION_SMOOTHING},
+        {"display.texture_filtering", PSX_MENU_SESSION_TEXTURE_FILTERING},
+        {"display.crop_borders", 101},  /* answered by the game (Spyro Recomp Trilogy) */
+        {"display.dithering", PSX_MENU_SESSION_DITHERING},
+    };
+"""
+_L15_PROV_LOOK_OLD = """    static const struct { const char *key; int setting; } kLook[] = {
+        {"system.restart_game", PSX_MENU_SESSION_RESTART_GAME},
+        {"graphics.internal_resolution", PSX_MENU_SESSION_INTERNAL_RESOLUTION},
+        {"graphics.pgxp", PSX_MENU_SESSION_PGXP},
+        {"graphics.widescreen", 100},  /* answered by the game (Spyro Recomp Trilogy) */
+        {"graphics.antialiasing", PSX_MENU_SESSION_ANTIALIASING},
+        {"graphics.crt_filter", PSX_MENU_SESSION_CRT_FILTER},
+        {"display.scanlines", PSX_MENU_SESSION_SCANLINES},
+        {"display.smoothing", PSX_MENU_SESSION_SMOOTHING},
+        {"display.texture_filtering", PSX_MENU_SESSION_TEXTURE_FILTERING},
+        {"display.crop_borders", 101},  /* answered by the game (Spyro Recomp Trilogy) */
+        {"display.dithering", PSX_MENU_SESSION_DITHERING},
+    };
+"""
+_L15_PROV_LOOK_NEW = """    static const struct { const char *key; int setting; } kLook[] = {
+        {"system.restart_game", PSX_MENU_SESSION_RESTART_GAME},
+        {"display.show_fps", 102},     /* Spyro Recomp Trilogy: frame-rate display */
+        {"graphics.internal_resolution", PSX_MENU_SESSION_INTERNAL_RESOLUTION},
+        {"graphics.pgxp", PSX_MENU_SESSION_PGXP},
+        {"graphics.widescreen", 100},  /* answered by the game (Spyro Recomp Trilogy) */
+        {"graphics.antialiasing", PSX_MENU_SESSION_ANTIALIASING},
+        {"graphics.crt_filter", PSX_MENU_SESSION_CRT_FILTER},
+        {"display.scanlines", PSX_MENU_SESSION_SCANLINES},
+        {"display.smoothing", PSX_MENU_SESSION_SMOOTHING},
+        {"display.texture_filtering", PSX_MENU_SESSION_TEXTURE_FILTERING},
+        {"display.crop_borders", 101},  /* answered by the game (Spyro Recomp Trilogy) */
+        {"display.dithering", PSX_MENU_SESSION_DITHERING},
+        {"assist.rewind", 103},        /* Spyro Recomp Trilogy: rewind */
+    };
+"""
+PATCHES += [
+    (_MAIN, _L15_LOOK_OLD, _L15_LOOK_NEW),
+    (_MAIN, """    {
+        const int ires = g_spyro_sess_ires.exchange(-1);
+        if (ires >= 0 && ires < 7) {
+            PsxHostVideoSettings next;
+            psx_video_current(&next);
+            next.internal_resolution = PSX_IR_SCALE(kSpyroIresScale[ires]);
+            (void)psx_video_apply_live(&next);   /* applies now and saves settings.toml */
+        }
+    }
+""",
+     """    spyro_ires_service();
+    spyro_fps_service();
+"""),
+    (_MAIN, """    case PSX_MENU_SESSION_DITHERING: return 1;
+    }
+    return 0;
+}
+int mh_session_get(int setting, int* out) {
+    if (!out) return 0;
+""",
+     """    case PSX_MENU_SESSION_DITHERING: return 1;
+    case kSpyroSessionFps: return 1;
+    case kSpyroSessionRewind: return !psx_netplay_active();
+    }
+    return 0;
+}
+int mh_session_get(int setting, int* out) {
+    if (!out) return 0;
+    if (setting == kSpyroSessionFps) {
+        const int posted = g_spyro_sess_fps.load();
+        *out = posted >= 0 ? posted : (fps_telemetry_enabled() ? 1 : 0);
+        return 1;
+    }
+    if (setting == kSpyroSessionRewind) { *out = spyro_rewind_saved(); return 1; }
+"""),
+    (_MAIN, """int mh_session_set(int setting, int value) {
+    if (!mh_session_enabled(setting)) return 0;
+""",
+     """int mh_session_set(int setting, int value) {
+    if (!mh_session_enabled(setting)) return 0;
+    if (setting == kSpyroSessionFps) { g_spyro_sess_fps = value ? 1 : 0; return 1; }
+    if (setting == kSpyroSessionRewind) return spyro_rewind_set(value);
+"""),
+    (_MAIN, """    if (volume >= 0) host_volume_set(volume);
+""",
+     """    if (volume >= 0) {
+        host_volume_set(volume);
+        spyro_keep_volume(volume);   /* Spyro Recomp Trilogy: kept like the app setting */
+    }
+"""),
+    # Two starting points: as downloaded, or with the widescreen row an earlier
+    # test build of the widescreen work added.
+    (_PSXPROV, (_L15_PROV_ROWS_OLD_FRESH, _L15_PROV_ROWS_OLD), _L15_PROV_ROWS_NEW),
+    (_PSXPROV, (_L15_PROV_LOOK_OLD_FRESH, _L15_PROV_LOOK_OLD), _L15_PROV_LOOK_NEW),
+    (_PSXPROV, 'const char* const kVsync[] = {"Off", "On", "Adaptive", "VRR"};\nconst int kVsyncValues[] = {0, 1, -1, 2};',
+     'const char* const kVsync[] = {"On", "Adaptive", "Off (lowest latency)", "VRR"};  /* the app\'s order */\n'
+     'const int kVsyncValues[] = {1, -1, 0, 2};'),
+    (_PSXPROV, '    {"graphics.vsync", "Graphics", "VSync", "Driver synchronization and variable-refresh presentation.",',
+     '    {"graphics.vsync", "Display", "VSync", "Prevents tearing. \\"Off\\" responds slightly faster but may tear.",'),
+    (_PSXPROV, '    for (size_t i = 0; i < base; ++i) g_items[n++] = g_extra[i];',
+     '    for (size_t i = VSYNC; i < base; ++i) g_items[n++] = g_extra[i];  /* no renderer/thread rows */'),
+    (_PSXPROV, '        for (size_t i = LOOK_FIRST; i < kSessionRowCount; ++i) g_items[n++] = g_session_rows[i];',
+     '''        for (size_t i = LOOK_FIRST; i < kSessionRowCount; ++i) {
+            /* rows the game answers (100+) only where the game offers them */
+            const int s = session_of(&g_session_rows[i]);
+            if (s >= 100 && host->session_enabled && !host->session_enabled(s)) continue;
+            g_items[n++] = g_session_rows[i];
+        }'''),
+]
+
+# Level 16: the resolution choices without "≈" (the menu font has no such
+# glyph; the app drops it too).
+PATCHES += [
+    (_PSXPROV, '''const char *const kIresChoices[] = {"Original (1×)", "2×", "3× (≈ 720p)", "4× (≈ 1080p)", "6× (≈ 1440p)",
+                                    "8×", "9× (≈ 4K)", "Match monitor", "Automatic (dynamic)"};''',
+     '''const char *const kIresChoices[] = {"Original (1×)", "2×", "3× (720p)", "4× (1080p)", "6× (1440p)",
+                                    "8×", "9× (4K)", "Match monitor", "Automatic (dynamic)"};'''),
+]
+
+
 def apply(root: Path) -> None:
     """Apply all patches under the framework root (idempotent).
 
     A patch counts as applied when its new text is present, or when a later
     patch rewrote part of it (its old text lies inside this patch's new text)
-    and that later patch is applied.
+    or replaced it as a whole (this patch's new text lies inside its old
+    text), and that later patch is applied.
     """
     marker = root / f".{PATCH_LEVEL}"
     if marker.exists():
         return
-    by_file: dict[str, list[tuple[str, str]]] = {}
+    by_file: dict[str, list[tuple[tuple[str, ...], str]]] = {}
     for rel, old, new in PATCHES:
-        by_file.setdefault(rel, []).append((old, new))
+        # old may list alternatives: the first one that fits is replaced.
+        by_file.setdefault(rel, []).append((old if isinstance(old, tuple) else (old,), new))
     for rel, edits in by_file.items():
         path = root / rel
         text = path.read_text(encoding="utf-8")
@@ -653,13 +1210,16 @@ def apply(root: Path) -> None:
         def applied(i: int) -> bool:
             if edits[i][1] in text:
                 return True
-            return any(edits[j][0] in edits[i][1] and applied(j) for j in range(i + 1, len(edits)))
+            # A later patch rewrote part of it, or replaced it as a whole.
+            return any(any(o in edits[i][1] or edits[i][1] in o for o in edits[j][0]) and applied(j)
+                       for j in range(i + 1, len(edits)))
 
-        for i, (old, new) in enumerate(edits):
+        for i, (olds, new) in enumerate(edits):
             if applied(i):
                 continue
-            if text.count(old) != 1:
-                raise RuntimeError(f"Framework patch does not fit {rel}: {old[:60]!r}")
-            text = text.replace(old, new)
+            fits = [o for o in olds if text.count(o) == 1]
+            if not fits:
+                raise RuntimeError(f"Framework patch does not fit {rel}: {olds[0][:60]!r}")
+            text = text.replace(fits[0], new)
         path.write_text(text, encoding="utf-8", newline="\n")
     marker.write_text(PATCH_LEVEL)

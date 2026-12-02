@@ -27,8 +27,8 @@ SCHEMA: list[dict[str, Any]] = [
      "help": "Prevents tearing. \"Off\" responds slightly faster but may tear."},
     {"id": "internal_resolution", "section": "video", "key": "internal_resolution", "kind": "choice",
      "default": "1x",
-     "choices": [["1x", "Original (1×)"], ["2x", "2×"], ["3x", "3× (≈ 720p)"], ["4x", "4× (≈ 1080p)"],
-                 ["6x", "6× (≈ 1440p)"], ["8x", "8×"], ["9x", "9× (≈ 4K)"], ["display", "Match monitor"],
+     "choices": [["1x", "Original (1×)"], ["2x", "2×"], ["3x", "3× (720p)"], ["4x", "4× (1080p)"],
+                 ["6x", "6× (1440p)"], ["8x", "8×"], ["9x", "9× (4K)"], ["display", "Match monitor"],
                  ["auto", "Automatic (dynamic)"]],
      "label": "Internal resolution", "group": "graphics",
      "help": "How sharply the 3D world is rendered. Higher is sharper and needs more GPU power."},
@@ -75,6 +75,12 @@ SCHEMA += [
      "label": "Hide black borders", "group": "graphics",
      "help": "The NTSC versions leave thin black bars at the top and bottom (hidden on old TVs). "
              "This hides them and stretches the picture slightly in height to fill 4:3, like a CRT did."},
+    # Widescreen pilot: Spyro 2 NTSC only for now (kits/common/spyro_widescreen.c).
+    {"id": "widescreen", "section": "@mod", "mod": ("spyro.widescreen", "widescreen"),
+     "games": ("spyro1", "spyro2", "spyro3"), "kind": "bool", "default": False,
+     "label": "Widescreen (16:9)", "group": "graphics",
+     "help": "Shows more of the world at the sides. Only the title screen, the storybook pages and cutscenes "
+             "stay 4:3. The NTSC black bars are hidden in 16:9. Off keeps the original 4:3 picture."},
 ]
 # Replays: PSXRecomp records every session as a .psxrpl file and says so on
 # start. The app can not play them, so they are off unless switched on.
@@ -86,9 +92,18 @@ SCHEMA += [
      "kind": "bool", "default": False, "label": "Record replays", "group": "assist",
      "help": "Saves each session as a replay file in the game's saves\\replays folder."},
     {"id": "show_fps", "section": "@app", "file": "fps_display", "kind": "bool", "default": False,
-     "label": "Show frame rate", "group": "assist",
-     "help": "Shows the frame rate in the corner. F in the game switches it - and this switch with it."},
+     "label": "Show frame rate", "group": "display",
+     "help": "Shows the frame rate in the corner. F or the in-game menu switches it, and this switch follows."},
 ]
+# The app and the in-game menu (framework patch level 15) list the settings in
+# the same groups and order.
+_ORDER = ["fullscreen", "vsync", "show_fps",
+          "internal_resolution", "widescreen", "crop_borders", "texture_filtering", "smoothing",
+          "antialiasing_mode", "dithering", "pgxp",
+          "crt_filter", "scanlines",
+          "volume",
+          "rewind", "record_replays"]
+SCHEMA.sort(key=lambda s: _ORDER.index(s["id"]))
 SCHEMA_BY_ID = {s["id"]: s for s in SCHEMA}
 
 

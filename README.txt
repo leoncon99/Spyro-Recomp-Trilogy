@@ -54,9 +54,15 @@ Keys in the game
 
   What you switch with F, F6 and the volume keys is remembered: the app's
   settings show it too, and the next start uses it.
+  The in-game menu has the same settings as the app, in the same order; a
+  change in one shows in the other.
 
 Replays: PSXRecomp can save each session as a replay file in the game's
 saves\replays folder. This is off; switch it on in Settings > Assists.
+
+Widescreen: Settings > Graphics > "Widescreen (16:9)" (off by default, also in
+the in-game menu). Shows more of the world at the sides; title screens,
+storybook pages and cutscenes stay 4:3.
 
 NTSC versions: thin black bars at the top and bottom are how the games draw
 their picture. To hide them and fill 4:3: Settings > Graphics > "Hide black

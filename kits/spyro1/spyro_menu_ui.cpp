@@ -241,7 +241,8 @@ void order_sections(RecompRuntimeUi *ui) {
     static bool done = false;
     if (done || ui->in_section) return;
     done = true;
-    static const char *const kOrder[] = {"System", "Display", "Graphics", "Audio", "Input", "Disc"};
+    static const char *const kOrder[] = {"System", "Display", "Graphics", "Retro", "Audio", "Assists",
+                                         "Input", "Disc"};
     const char **out = ui->sections;
     size_t n = 0;
     const size_t count = ui->section_count;
