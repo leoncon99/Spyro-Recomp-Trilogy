@@ -808,6 +808,11 @@ async function updateInit() {
   $("#update-auto").onchange = (e) => api.set_pref("update_check", e.target.checked);
   try {
     U.s = await api.update_state();
+    if (U.s.managed) {           // Flatpak: the system's software updates update the app
+      $("#btn-update-check").style.display = "none";
+      $("#update-auto").closest("label").style.display = "none";
+      return;
+    }
     $("#update-auto").checked = U.s.auto;
     renderUpdate();
     if (U.s.auto) await updateCheck(false);

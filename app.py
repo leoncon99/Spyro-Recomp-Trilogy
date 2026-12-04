@@ -97,7 +97,14 @@ def main() -> None:
         "Spyro Recomp Trilogy", str(UI_DIR / "index.html"), js_api=api,
         width=1280, height=800, min_size=(1024, 680), background_color="#120a24")
     api._window = window
-    webview.start(gui="edgechromium" if tools.IS_WINDOWS else None, debug="--debug" in sys.argv)
+    if not tools.IS_WINDOWS:
+        try:   # lets the desktop match the window to the app's icon and name
+            from gi.repository import GLib
+            GLib.set_prgname(os.environ.get("FLATPAK_ID") or "spyro-recomp-trilogy")
+            GLib.set_application_name("Spyro Recomp Trilogy")
+        except Exception:  # noqa: BLE001 - cosmetic only
+            pass
+    webview.start(gui="edgechromium" if tools.IS_WINDOWS else "gtk", debug="--debug" in sys.argv)
 
 
 if __name__ == "__main__":
