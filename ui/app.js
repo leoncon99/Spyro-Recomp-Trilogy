@@ -149,12 +149,14 @@ function renderLibrary() {
   games.forEach((g, i) => {
     const el = h(`
       <article class="world" data-game="${g.game}" tabindex="0" aria-label="${esc(g.title)}">
+        ${(typeof SCENES !== "undefined" && SCENES[g.game]) || ""}
         ${g.game === "spyro3" ? '<span class="moon" aria-hidden="true"></span>' : ""}
         <span class="numeral" aria-hidden="true">${g.number}</span>
         <div class="gem">${gem("")}</div>
         <h2>${esc(g.title)}</h2>
         <p class="meta">${esc(tt("game." + g.game + ".sub", {}, g.subtitle))}, ${g.year}</p>
         <div class="editions"></div>
+        <p class="playtime"></p>
         <div class="row"></div>
       </article>`);
     el.addEventListener("mouseenter", () => setActive(i));
@@ -171,6 +173,9 @@ function updateLibraryStatus() {
     const g = cardEdition(el.dataset.game);
     const inst = editionsOf(g.game).filter((e) => e.installed);
     const row = $(".row", el);
+    const pt = $(".playtime", el);
+    const ptText = g.installed ? playtimeText(g.playtime) : "";
+    if (pt.textContent !== ptText) pt.textContent = ptText;
     const key = JSON.stringify([g.id, inst.map((e) => e.id), g.installed, g.running, g.disc_missing, g.outdated,
       S.state.build.running, LANG]);
     if (row.dataset.key === key) return;
@@ -213,6 +218,20 @@ function updateLibraryStatus() {
       row.append(up);
     }
   });
+}
+
+/* "12 h 40 min played · yesterday" for the card's edition. */
+function playtimeText(pt) {
+  if (!pt || !pt.last) return t("lib.played_never");
+  const mins = Math.floor((pt.seconds || 0) / 60), h = Math.floor(mins / 60), m = mins % 60;
+  const dur = mins < 1 ? t("lib.under_min") : h && m ? t("lib.h_min", { h, m }) : h ? t("lib.h", { h }) : t("lib.min", { m });
+  const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const then = new Date(pt.last * 1000);
+  const days = Math.round((day(new Date()) - day(then)) / 86400000);
+  const when = days <= 0 ? t("lib.last_today") : days === 1 ? t("lib.last_yesterday")
+    : days < 7 ? t("lib.last_days", { n: days })
+    : t("lib.last_date", { date: then.toLocaleDateString(LANG === "de" ? "de-DE" : "en-GB", { day: "numeric", month: "short" }) });
+  return `${t("lib.played", { time: dur })} · ${when}`;
 }
 
 async function chooseEdition(game, id) {

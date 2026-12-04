@@ -132,6 +132,8 @@ main { flex: 1; min-height: 0; display: flex; }
 }
 .world .editions:not(:empty) { margin: -6px 0 14px; }
 .world .editions .region { font-size: 13px; }
+.world .playtime { margin: -4px 0 14px; color: rgba(244,239,255,.72); font-size: 14px; }
+.world .playtime:empty { display: none; }
 .edswitch {
   display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px;
   background: rgba(16,8,36,.45); border: 1px solid rgba(244,239,255,.18);
@@ -343,6 +345,47 @@ main { flex: 1; min-height: 0; display: flex; }
 .empty .gems svg:nth-child(2) { transform: translateY(-14px) scale(1.12); }
 .empty h1 { font: 700 clamp(30px, 4vw, 48px)/1.1 var(--display); margin: 0 0 12px; }
 .empty p { color: var(--mist); max-width: 56ch; margin: 0 auto 26px; }
+
+/* ---------------- landscapes behind the cards (scenes.js) ---------------- */
+.world .scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; pointer-events: none; }
+.world:has(.scene)::before { display: none; }
+/* slow ambient motion, only on the selected card */
+.world .scene * { animation-play-state: paused; }
+.world.is-active .scene * { animation-play-state: running; }
+.amb-rays { animation: amb-spin 90s linear infinite; }
+@keyframes amb-spin { to { transform: rotate(360deg); } }
+.amb-drift { animation: amb-drift 26s ease-in-out infinite alternate; }
+.amb-drift-slow { animation: amb-drift 40s ease-in-out infinite alternate; }
+@keyframes amb-drift { from { transform: translateX(-18px); } to { transform: translateX(22px); } }
+.amb-birds { animation: amb-birds 18s ease-in-out infinite alternate; }
+@keyframes amb-birds { from { transform: translate(-10px, 4px); } to { transform: translate(24px, -6px); } }
+.amb-flag { transform-box: fill-box; transform-origin: 0 50%; animation: amb-flag 2.6s ease-in-out infinite; }
+.amb-flag2 { animation-delay: -.9s; } .amb-flag3 { animation-delay: -1.7s; }
+@keyframes amb-flag { 50% { transform: scaleX(.82) skewY(4deg); } }
+.amb-dust circle, .amb-star { animation: amb-twinkle 3.4s ease-in-out infinite; }
+.amb-dust circle:nth-child(2n), .amb-star1 { animation-delay: -1.2s; }
+.amb-dust circle:nth-child(3n), .amb-star2 { animation-delay: -2.3s; animation-duration: 4.6s; }
+.amb-star3 { animation: none; opacity: .7; }
+@keyframes amb-twinkle { 0%, 100% { opacity: .9; } 50% { opacity: .25; } }
+.amb-fall path { animation: amb-fall 1.1s linear infinite; }
+.amb-fall path:nth-child(2) { animation-duration: .9s; } .amb-fall path:nth-child(3) { animation-duration: 1.3s; }
+@keyframes amb-fall { to { stroke-dashoffset: -72; } }
+.amb-ripple ellipse { transform-box: fill-box; transform-origin: center; animation: amb-ripple 2.4s ease-out infinite; }
+.amb-ripple ellipse:nth-child(2) { animation-delay: -1.2s; }
+@keyframes amb-ripple { from { transform: scale(.5); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+.amb-swirl { animation: amb-spin 9s linear infinite; }
+.amb-glow { animation: amb-glow 3.8s ease-in-out infinite; }
+@keyframes amb-glow { 50% { filter: brightness(1.25) drop-shadow(0 0 6px rgba(184,255,232,.7)); } }
+.amb-window rect { animation: amb-window 5s ease-in-out infinite; }
+.amb-window rect:nth-child(2) { animation-delay: -2s; }
+@keyframes amb-window { 0%, 100% { opacity: .95; } 45% { opacity: .55; } }
+.amb-mist { animation: amb-drift 30s ease-in-out infinite alternate; }
+.amb-shoot { stroke-dasharray: 100; stroke-dashoffset: 100; animation: amb-shoot 9s ease-out infinite; }
+@keyframes amb-shoot { 0%, 82% { stroke-dashoffset: 100; opacity: 0; } 86% { opacity: .9; } 96%, 100% { stroke-dashoffset: -100; opacity: 0; } }
+.amb-eggs { animation: amb-glow 5s ease-in-out infinite; }
+
+/* ---------------- views fade in softly ---------------- */
+.view:not([hidden]) { animation: fade .28s ease-out; }
 
 @keyframes slide { from { transform: translateX(40px); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }

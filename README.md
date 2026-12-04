@@ -20,7 +20,8 @@ no prebuilt games** – everything is created on your PC from your images.
   you choose.
 - **Library:** launch and configure all three games – with mouse, keyboard or
   controller. PAL and NTSC versions can be installed side by side and switched
-  on the game's card, each with its own saves and settings.
+  on the game's card, each with its own saves and settings. Each card shows
+  how long you have played that version and when you last played it.
 - **Original look by default:** native resolution, sharp pixels and the
   console's dithering – change anything you like per game.
 - **Per-game settings:** fullscreen, VSync, internal resolution (1× up to 9×

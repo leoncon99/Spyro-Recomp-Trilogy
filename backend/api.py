@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-from . import builder, controls, discs, settings, tools, updater
+from . import builder, controls, discs, settings, tools, updater, playtime
 from .catalog import EDITIONS as GAMES, EDITIONS_BY_ID as GAMES_BY_ID, GAME_IDS, KIT_STAMP
 
 VERSION = "0.9.0"
@@ -40,6 +40,7 @@ class Api:
                 "disc_missing": bool(ok and disc and not Path(disc).exists()),
                 "outdated": bool(ok and info.get("kit") != KIT_STAMP),
                 "running": self._is_running(g.id),
+                "playtime": playtime.get(g),
             })
         return {
             "version": VERSION,
@@ -259,13 +260,34 @@ class Api:
         A settings change in the in-game menu restarts the game: the old
         process starts a new one and exits. Wait for that one too, so the
         library does not jump in front of the restarted game."""
-        proc.wait()
+        g = GAMES_BY_ID[game_id]
+        last = time.monotonic()
+
+        def count() -> None:            # play time, saved every half minute
+            nonlocal last
+            now = time.monotonic()
+            playtime.add(g, now - last)
+            last = now
+
+        while True:
+            try:
+                proc.wait(timeout=30)
+                break
+            except subprocess.TimeoutExpired:
+                count()
+        count()
         self._restarting.add(game_id)
         try:
             time.sleep(2.0)
+            last = time.monotonic()      # the 2 s look for a restarted game do not count
+            n = 0
             while _exe_running(exe):
                 time.sleep(1.0)
+                n += 1
+                if n % 30 == 0:
+                    count()
         finally:
+            count()
             self._restarting.discard(game_id)
         w = self._window
         if w is None:
