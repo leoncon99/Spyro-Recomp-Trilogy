@@ -135,6 +135,39 @@ DEPS: dict[str, Dep] = {
                        "https://codeload.github.com/webmproject/libwebp/tar.gz/"
                        "4fa21912338357f89e4fd51cf2368325b59e9bd9"),
 }
+# The overlay toolchain PSXRecomp bundles with each game (an interpreter and
+# TinyCC for translating level code while playing). PSXRecomp would download
+# these itself on every build, past our mirror; the app puts them into the
+# project's download cache first (.cache/overlay-toolchain, under the names
+# below), where PSXRecomp checks the SHA256 and takes them. Pins and names as
+# in the framework's tools/release_stage.py TOOLCHAIN_PINS.
+DEPS.update({
+    "overlay_python_win": Dep("python-3.13.1-embed-amd64.zip",
+                              "7b7923ff0183a8b8fca90f6047184b419b108cb437f75fc1c002f9d2f8bcec16",
+                              "https://www.python.org/ftp/python/3.13.1/python-3.13.1-embed-amd64.zip"),
+    "overlay_tcc_win": Dep("tcc-0.9.27-win64-bin.zip",
+                           "34a721949a2583fdff725312da092fa0f5f1f284b702e6f811c6954714faabb2",
+                           "https://download.savannah.gnu.org/releases/tinycc/tcc-0.9.27-win64-bin.zip"),
+    "overlay_python_linux": Dep("cpython-3.13.1-20250115-x86_64-linux-install_only_stripped.tar.gz",
+                                "56817aa976e4886bec1677699c136cb01c1cdfe0495104c0d8ef546541864bbb",
+                                "https://github.com/astral-sh/python-build-standalone/releases/download/"
+                                "20250115/cpython-3.13.1%2B20250115-x86_64-unknown-linux-gnu-"
+                                "install_only_stripped.tar.gz"),
+    "overlay_tcc_src": Dep("tcc-0.9.27.tar.bz2",
+                           "de23af78fca90ce32dff2dd45b3432b2334740bb9bb7b05bf60fdbfc396ceb9c",
+                           "https://download.savannah.gnu.org/releases/tinycc/tcc-0.9.27.tar.bz2"),
+    "overlay_musl": Dep("musl-1.2.5.tar.gz",
+                        "a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4",
+                        "https://musl.libc.org/releases/musl-1.2.5.tar.gz"),
+})
+# dep id -> file name PSXRecomp looks for in its download cache, per platform
+OVERLAY_TOOLCHAIN = {
+    "windows": {"overlay_python_win": "python-3.13.1-embed-amd64.zip",
+                "overlay_tcc_win": "tcc-0.9.27-win64-bin.zip"},
+    "linux": {"overlay_python_linux": "cpython-3.13.1+20250115-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+              "overlay_tcc_src": "tcc-0.9.27.tar.bz2",
+              "overlay_musl": "musl-1.2.5.tar.gz"},
+}
 for _name, (_repo, _sha, _rel) in FRAMEWORK.items():
     DEPS["framework:" + _name] = Dep(f"{_name}-{_sha}.zip", FRAMEWORK_SHA256[_name],
                                      f"https://codeload.github.com/{_repo}/zip/{_sha}")

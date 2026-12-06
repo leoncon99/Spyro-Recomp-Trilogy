@@ -3,6 +3,7 @@ r"""Fill a folder with every file the app downloads, for the mirror release.
 Run from the repository root (package.ps1 creates .venv):
 
     .venv\Scripts\python.exe tools\mirror_deps.py deps-mirror
+    .venv\Scripts\python.exe tools\mirror_deps.py deps-mirror overlay_   (only ids starting so)
 
 Each file comes from its original source and is checked against the SHA256
 pinned in backend/catalog.py. Files without a pin yet get their hash printed,
@@ -22,9 +23,11 @@ from backend.catalog import DEPS  # noqa: E402
 
 def main() -> int:
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "deps-mirror")
+    only = sys.argv[2] if len(sys.argv) > 2 else ""
     out.mkdir(parents=True, exist_ok=True)
     new_pins, bad = {}, []
-    for dep_id, dep in DEPS.items():
+    deps = {k: v for k, v in DEPS.items() if k.startswith(only)}
+    for dep_id, dep in deps.items():
         target = out / dep.file
         if not target.exists():
             print(f"Downloading {dep.file} ...", flush=True)
@@ -56,7 +59,7 @@ def main() -> int:
             print("  " + line)
         return 1
     total = sum(f.stat().st_size for f in out.iterdir() if f.is_file())
-    print(f"\nAll {len(DEPS)} files in {out.resolve()} ({total / 1e6:.0f} MB). Upload them to the "
+    print(f"\nAll {len(deps)} files in {out.resolve()} ({total / 1e6:.0f} MB). Upload them to the "
           "release 'deps' of leoncon99/Spyro-Recomp-Trilogy-Deps.")
     return 0
 

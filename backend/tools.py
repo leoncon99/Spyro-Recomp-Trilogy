@@ -19,7 +19,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable, Optional
 
-from .catalog import DEPS, FRAMEWORK, FRAMEWORK_STAMP, MIRROR_URL, THIRD_PARTY
+from .catalog import DEPS, FRAMEWORK, FRAMEWORK_STAMP, MIRROR_URL, OVERLAY_TOOLCHAIN, THIRD_PARTY
 
 IS_WINDOWS = os.name == "nt"
 # Inside a Flatpak: updates come from Flatpak, files from the sandbox.
@@ -233,6 +233,27 @@ def ensure_third_party(root: Path, progress: Optional[Progress] = None) -> None:
             archive.unlink(missing_ok=True)
         except Exception:  # noqa: BLE001
             target.unlink(missing_ok=True)
+
+
+def ensure_overlay_toolchain(project: Path, progress: Optional[Progress] = None) -> None:
+    """Put the overlay toolchain archives into the project's download cache, so
+    PSXRecomp takes them (it checks the SHA256) instead of downloading them past
+    our mirror. Kept once in downloads/overlay-toolchain/ for every game. Best
+    effort: if one is missing, PSXRecomp still tries its own download."""
+    shared = data_dir() / "downloads" / "overlay-toolchain"
+    cache = project / ".cache" / "overlay-toolchain"
+    for dep_id, name in OVERLAY_TOOLCHAIN["windows" if IS_WINDOWS else "linux"].items():
+        dep = DEPS[dep_id]
+        keep = shared / name
+        try:
+            if not (keep.exists() and sha256_file(keep) == dep.sha256):
+                archive = fetch(dep_id, progress, dep.file)
+                shared.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(archive), keep)
+            cache.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(keep, cache / name)
+        except Exception:  # noqa: BLE001
+            (cache / name).unlink(missing_ok=True)
 
 
 def link_dir(target: Path, link: Path) -> None:

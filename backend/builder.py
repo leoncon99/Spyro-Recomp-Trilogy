@@ -318,6 +318,7 @@ class BuildRunner:
         toml = proj / "game.toml"
         toml.write_text(toml.read_text(encoding="utf-8").replace("@DISC@", Path(cue).as_posix()),
                         encoding="utf-8")
+        tools.ensure_overlay_toolchain(proj)
         self._set(job, "prepare", 1.0)
         self._check_cancel()
 
