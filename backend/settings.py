@@ -316,10 +316,25 @@ def ensure_defaults(game: Game, cue: str | None, force: bool = False) -> None:
     _save(game, doc)
 
 
+_disc_cache: dict[str, tuple[float, str | None]] = {}
+
+
 def disc_path(game: Game) -> str | None:
+    """The disc set for this game. Cached by the settings file's time, because the
+    library asks for it every status tick and parsing TOML is not free."""
+    p = settings_path(game)
+    try:
+        mtime = p.stat().st_mtime
+    except OSError:
+        mtime = -1.0
+    hit = _disc_cache.get(game.id)
+    if hit and hit[0] == mtime:
+        return hit[1]
     doc = _load(game)
     d = doc.get("disc", {})
-    return str(d.get("path")) if hasattr(d, "get") and d.get("path") else None
+    path = str(d.get("path")) if hasattr(d, "get") and d.get("path") else None
+    _disc_cache[game.id] = (mtime, path)
+    return path
 
 
 def _coerce(s: dict, value: Any) -> Any:

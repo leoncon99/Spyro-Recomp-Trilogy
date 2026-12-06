@@ -24,7 +24,9 @@ class Api:
         self._updater = updater.Updater(VERSION)
 
     # ------------------------------------------------------------- state
-    def get_state(self) -> dict[str, Any]:
+    def get_state(self, light: bool = False) -> dict[str, Any]:
+        """Everything the UI shows. light=True (the regular status tick) leaves out
+        the settings list, which never changes while the app runs."""
         installed = builder.load_installed()
         games = []
         for g in GAMES:
@@ -42,7 +44,7 @@ class Api:
                 "running": self._is_running(g.id),
                 "playtime": playtime.get(g),
             })
-        return {
+        state = {
             "version": VERSION,
             "games": games,                     # one entry per edition (PAL / NTSC)
             "game_ids": list(GAME_IDS),
@@ -51,8 +53,10 @@ class Api:
             "data_dir": str(tools.data_dir()),
             "free_gb": round(tools.disk_free_gb(tools.data_dir()), 1),
             "platform": "windows" if tools.IS_WINDOWS else "linux",
-            "settings_schema": settings.SCHEMA,
         }
+        if not light:
+            state["settings_schema"] = settings.SCHEMA
+        return state
 
     # ------------------------------------------------------------ prefs
     # ----------------------------------------------------------- updates
