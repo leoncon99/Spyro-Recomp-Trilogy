@@ -49,6 +49,15 @@ ImU32 rgb(unsigned hex, float a = 1.0f) {
 }
 ImU32 white(float a) { return IM_COL32(255, 255, 255, (int)std::lround(a * 255.0f)); }
 
+/* The nearest point to q inside the rectangle a..b with corners rounded by r. */
+ImVec2 inside_rounded(ImVec2 q, ImVec2 a, ImVec2 b, float r) {
+    float x = std::clamp(q.x, a.x, b.x), y = std::clamp(q.y, a.y, b.y);
+    const float cx = std::clamp(x, a.x + r, b.x - r), cy = std::clamp(y, a.y + r, b.y - r);
+    const float dx = x - cx, dy = y - cy, d = std::sqrt(dx * dx + dy * dy);
+    if (d > r) { x = cx + dx * r / d; y = cy + dy * r / d; }
+    return ImVec2(x, y);
+}
+
 constexpr unsigned kDusk = 0x24174A, kText = 0xF4EFFF, kMist = 0xB9AEE0,
                    kInk = 0x1A0F33, kEmber = 0xFF8A4C, kDanger = 0xFF6B7A,
                    kEmerald = 0x33C9A0, kPadA = 0x6BE38A, kPadB = 0xFF7F8F,
@@ -537,11 +546,20 @@ void render(RecompRuntimeUi *ui) {
         const float R = 22 * s, pad = 28 * s;
         /* panel, with a faint glow of the game's colour behind the gem */
         dl->AddRectFilled(p0, p1, rgb(kDusk, std::clamp(ui->opacity, 0.0f, 1.0f)), R);
-        dl->PushClipRect(p0, p1, true);
-        for (int k = 0; k < 24; ++k)
-            dl->AddCircleFilled(ImVec2(p0.x + 60 * s, p0.y + 44 * s), (260 - k * 10) * s,
-                                rgb(kWorld.g2, 0.0045f), 64);
-        dl->PopClipRect();
+        /* each glow ring is kept inside the panel's rounded outline (a plain clip
+         * rectangle let it fill the square corner outside the rounding) */
+        {
+            const ImVec2 c(p0.x + 60 * s, p0.y + 44 * s);
+            ImVec2 pts[96];
+            for (int k = 0; k < 24; ++k) {
+                const float rr = (260 - k * 10) * s;
+                for (int i = 0; i < 96; ++i) {
+                    const float t = 6.2831853f * (float)i / 96.0f;
+                    pts[i] = inside_rounded(ImVec2(c.x + rr * std::cos(t), c.y + rr * std::sin(t)), p0, p1, R);
+                }
+                dl->AddConvexPolyFilled(pts, 96, rgb(kWorld.g2, 0.0045f));
+            }
+        }
         dl->AddRect(p0, p1, white(0.08f), R, 0, 1.0f);
 
         /* header: gem, game title, "Game menu", paused pill */
