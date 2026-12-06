@@ -26,6 +26,9 @@ finish-args:
   - --filesystem=/media:ro
   - --filesystem=/mnt:ro
   - --talk-name=org.freedesktop.Notifications
+  # Games draw at the screen's full resolution under Wayland display scaling
+  # (125 %, 150 % ...), instead of a smaller picture the desktop enlarges.
+  - --env=SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY=1
 
 modules:
   - name: python-deps
