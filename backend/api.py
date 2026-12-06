@@ -306,6 +306,10 @@ class Api:
             w.on_top = False     # ... without staying on top
         except Exception:  # noqa: BLE001 - cosmetic only
             pass
+        try:
+            w.evaluate_js("tick()")   # wake the library now, not at the next 3 s check
+        except Exception:  # noqa: BLE001 - the next check does it anyway
+            pass
 
     def _is_running(self, game_id: str) -> bool:
         with self._lock:
