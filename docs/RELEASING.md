@@ -31,3 +31,8 @@ After changing a framework commit or `TOOLCHAIN_VERSION`:
    app versions keep working).
 5. Check the mirror: with `SPYRO_FORCE_MIRROR=1` the app skips the original
    sources.
+
+The overlay toolchain (`overlay_*` in `DEPS`, names in `OVERLAY_TOOLCHAIN`)
+follows `TOOLCHAIN_PINS` in the framework's `tools/release_stage.py`. If a
+new framework changes those pins, copy the new URLs, hashes and file names;
+`tools\mirror_deps.py ..\deps-mirror overlay_` fetches only these files.

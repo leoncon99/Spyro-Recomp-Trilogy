@@ -21,7 +21,8 @@ no prebuilt games** – everything is created on your PC from your images.
 - **Library:** launch and configure all three games – with mouse, keyboard or
   controller. PAL and NTSC versions can be installed side by side and switched
   on the game's card, each with its own saves and settings. Each card shows
-  how long you have played that version and when you last played it.
+  a drawn landscape of its game, how long you have played that version and
+  when you last played it.
 - **Original look by default:** native resolution, sharp pixels and the
   console's dithering – change anything you like per game.
 - **Per-game settings:** fullscreen, VSync, internal resolution (1× up to 9×
@@ -49,8 +50,11 @@ no prebuilt games** – everything is created on your PC from your images.
   session as a replay file in the game's `saves\replays` folder.
 - **Safe saves:** memory cards live outside the build folders, so rebuilding or
   updating never touches them. Each version (PAL / NTSC) has its own cards.
-- **Updates from inside the app:** checks GitHub for a new release on start,
-  downloads it (checksum-verified) and restarts into it. Can be switched off.
+- **Updates from inside the app** (Windows): checks GitHub for a new release
+  on start, downloads it (checksum-verified) and restarts into it. Can be
+  switched off. On Linux you install the new Flatpak instead.
+- **Windows and Linux:** the same app and the same games on both, Linux as a
+  Flatpak.
 - **Languages:** English and German.
 
 ## Screenshots
@@ -81,7 +85,7 @@ no prebuilt games** – everything is created on your PC from your images.
 Images as `.cue` + `.bin` (Redump dumps). For the PAL versions of Spyro 2 and
 3 the matching `.sbi` file must sit next to the `.cue` with the same name.
 
-## Usage
+## Usage (Windows)
 
 1. Download the latest ZIP from the
    [latest release](https://github.com/leoncon99/Spyro-Recomp-Trilogy/releases/latest)
@@ -89,7 +93,9 @@ Images as `.cue` + `.bin` (Redump dumps). For the PAL versions of Spyro 2 and
 2. Run `Spyro Recomp Trilogy.exe` → **Start setup** → choose your images →
    **Build games**. On first use the app downloads its tools once (Python,
    Clang/CMake, the PSXRecomp framework, about 400 MB). After that each game
-   takes about 5–15 minutes to build.
+   takes about 5–15 minutes to build. Every download is checked against a
+   pinned checksum; if a source is down, the app uses its
+   [mirror](https://github.com/leoncon99/Spyro-Recomp-Trilogy-Deps).
 3. Click **Play** in the library.
 
 If Windows shows **"Windows protected your PC"** (SmartScreen), click
@@ -108,8 +114,10 @@ The Linux version is a Flatpak and works the same as the Windows version.
    ```sh
    flatpak install --user SpyroRecompTrilogy-linux.flatpak
    ```
-   Flatpak fetches the GNOME runtime it needs from Flathub on first install.
-   The runtime includes the compiler the games are built with.
+   Flatpak fetches the GNOME runtime it needs from Flathub on first install
+   (Flathub has to be set up, as it is on most distributions). The runtime
+   includes the compiler the games are built with, so the app only downloads
+   the PSXRecomp framework before the first build.
 3. Start **Spyro Recomp Trilogy** from your application menu, or run
    `flatpak run io.github.leoncon99.SpyroRecompTrilogy`.
 
@@ -120,10 +128,6 @@ The Linux version is a Flatpak and works the same as the Windows version.
   button of the Windows version is hidden on Linux.
 - **Data** is stored in
   `~/.var/app/io.github.leoncon99.SpyroRecompTrilogy/data/SpyroRecompTrilogy`.
-- **First levels:** the first time you play a level on a PC, the game
-  translates its code in the background at low priority. A compiler process
-  (`cc1`) then shows up for a moment. It goes away once you have visited
-  the levels.
 - **Steam Deck:** not tested yet.
 
 ## Keys in the game
@@ -158,8 +162,12 @@ Esc / ○ closes.
 ## Good to know
 
 - **Disc images:** keep them in a folder of their own, outside the app
-  folder. Updates replace the app folder; files you add there are kept from
+  folder. Updates on Windows replace the app folder; files you add there are kept from
   0.8.3 on, but a separate folder is the safe place.
+- **First visit of a level:** the game translates the level's code in the
+  background at low priority and keeps the result. A compiler process
+  (`clang` on Windows, `cc1` on Linux) then uses one CPU core for a moment.
+  This stops once you have visited the levels.
 - **Frame rate:** the games run their original logic, so they run at the
   original rate – 30 fps (NTSC) or 25 fps (PAL) – at any resolution.
 - **Not included (yet):** 60 fps and a free camera on the right stick.
