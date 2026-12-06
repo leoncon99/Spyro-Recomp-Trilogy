@@ -3,7 +3,7 @@
 Native PC ports of the three PlayStation Spyro games (PAL/Europe and
 NTSC-U/USA) – **no emulation**, built from **your own** discs.
 
-Spyro Recomp Trilogy is a Windows app that turns disc images of Spyro the Dragon,
+Spyro Recomp Trilogy is an app for Windows and Linux that turns disc images of Spyro the Dragon,
 Spyro 2: Gateway to Glimmer / Ripto's Rage! and Spyro: Year of the Dragon into native PC games
 through static recompilation ([PSXRecomp](https://github.com/mstan/psxrecomp)),
 and launches them. This repository contains **no game data, no game code and
@@ -98,6 +98,34 @@ know it yet.
 
 Data is stored in `%LOCALAPPDATA%\SpyroRecompTrilogy`.
 
+## Linux
+
+The Linux version is a Flatpak and works the same as the Windows version.
+
+1. Download `SpyroRecompTrilogy-linux.flatpak` from the
+   [latest release](https://github.com/leoncon99/Spyro-Recomp-Trilogy/releases/latest).
+2. Install it from the folder you downloaded it to:
+   ```sh
+   flatpak install --user SpyroRecompTrilogy-linux.flatpak
+   ```
+   Flatpak fetches the GNOME runtime it needs from Flathub on first install.
+   The runtime includes the compiler the games are built with.
+3. Start **Spyro Recomp Trilogy** from your application menu, or run
+   `flatpak run io.github.leoncon99.SpyroRecompTrilogy`.
+
+- **Disc images** can be anywhere in your home folder, or on drives under
+  `/run/media`, `/media` or `/mnt`. The app only reads them.
+- **Updates:** download the new `.flatpak` and install it the same way,
+  with `--reinstall`. Saves, settings and built games are kept. The update
+  button of the Windows version is hidden on Linux.
+- **Data** is stored in
+  `~/.var/app/io.github.leoncon99.SpyroRecompTrilogy/data/SpyroRecompTrilogy`.
+- **First levels:** the first time you play a level on a PC, the game
+  translates its code in the background at low priority. A compiler process
+  (`cc1`) then shows up for a moment. It goes away once you have visited
+  the levels.
+- **Steam Deck:** not tested yet.
+
 ## Keys in the game
 
 Spyro himself is controlled with the keys or controller buttons set in the
@@ -134,9 +162,8 @@ Esc / ○ closes.
   0.8.3 on, but a separate folder is the safe place.
 - **Frame rate:** the games run their original logic, so they run at the
   original rate – 30 fps (NTSC) or 25 fps (PAL) – at any resolution.
-- **Not included (yet):** 60 fps, a free camera on the right stick,
-  and versions for Linux / Steam Deck. These are ideas for later, without a
-  date.
+- **Not included (yet):** 60 fps and a free camera on the right stick.
+  These are ideas for later, without a date.
 
 ## Packaging it yourself (Windows)
 
@@ -151,11 +178,12 @@ powershell -ExecutionPolicy Bypass -File .\package.ps1 -RunOnly  # run directly
 
 | Path | Contents |
 |---|---|
-| `app.py` | Window (pywebview/WebView2); development server with `--serve` |
+| `app.py` | Window (pywebview: WebView2 on Windows, WebKitGTK on Linux); development server with `--serve` |
 | `backend/` | Disc checks, build pipeline, settings, controls, framework patches |
 | `ui/` | User interface (HTML/CSS/JS), translations, fonts |
 | `kits/spyro1…3`, `kits/*-ntsc*` | Per-version project files (PAL / NTSC, without generated code), in-game menu, fixes |
 | `kits/common/` | Shared source: in-game menu (`spyro_menu*.cpp`), save-state menu and rewind strip (`spyro_savestate_ui.cpp`), optional features |
+| `flatpak/` | Linux Flatpak manifest, launcher, desktop entry, metadata |
 | `docs/` | Screenshots, release notes for the maintainer (`RELEASING.md`) |
 
 ## Licences and notes

@@ -70,6 +70,10 @@ borders" (also in the in-game menu).
 
 Updates
 -------
+Linux (Flatpak): download the new .flatpak from the release page and install
+it with "flatpak install --user --reinstall". The rest of this section is
+about Windows.
+
 The app checks for new versions on start (switch: "Automatically on start"
 at the bottom of the library). "Update" downloads and installs the new
 version and restarts the app. Saves, settings and built games are kept.
@@ -83,6 +87,7 @@ but a separate folder is the safe place.
 Locations
 ---------
   Everything lives in  %LOCALAPPDATA%\SpyroRecompTrilogy
+  (Linux Flatpak:      ~/.var/app/io.github.leoncon99.SpyroRecompTrilogy/data/SpyroRecompTrilogy)
   Saves:               ...\games\<game>\saves  (memory cards and save states)
   Build log:           ...\games\<game>\build.log
 
