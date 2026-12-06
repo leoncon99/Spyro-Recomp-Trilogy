@@ -22,6 +22,8 @@ from typing import Callable, Optional
 from .catalog import DEPS, FRAMEWORK, FRAMEWORK_STAMP, MIRROR_URL, THIRD_PARTY
 
 IS_WINDOWS = os.name == "nt"
+# Inside a Flatpak: updates come from Flatpak, files from the sandbox.
+IS_FLATPAK = bool(os.environ.get("FLATPAK_ID"))
 Progress = Callable[[float, str], None]
 
 

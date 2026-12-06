@@ -352,6 +352,7 @@ main { flex: 1; min-height: 0; display: flex; }
 /* slow ambient motion, only on the selected card */
 .world .scene * { animation-play-state: paused; }
 .world.is-active .scene * { animation-play-state: running; }
+body.is-playing .world .scene * { animation-play-state: paused; }   /* a game runs: the library rests */
 .amb-rays { animation: amb-spin 90s linear infinite; }
 @keyframes amb-spin { to { transform: rotate(360deg); } }
 .amb-drift { animation: amb-drift 26s ease-in-out infinite alternate; }

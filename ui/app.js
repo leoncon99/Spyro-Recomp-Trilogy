@@ -77,7 +77,8 @@ async function boot() {
   await refresh();
   const any = S.state.games.some((g) => g.installed);
   show(any ? "library" : "library");
-  setInterval(tick, 700);
+  statusLoop();
+  window.addEventListener("focus", () => tick());   // back from a game: update at once
   pollGamepad();
   updateInit();
 }
@@ -88,11 +89,23 @@ async function refresh() {
   if (S.view === "setup") renderSetup();
 }
 
+/* While a game runs the library rests: no animations, no controller polling and
+ * a status check every 3 s instead of every 0.7 s. Windows puts a hidden window
+ * to sleep by itself, Linux does not, so the app does it, the same on both. */
+const isPlaying = () => !!(S.state && S.state.games.some((g) => g.running));
+
+async function statusLoop() {
+  await tick();
+  setTimeout(statusLoop, isPlaying() ? 3000 : 700);
+}
+
 async function tick() {
   try {
-    const st = await api.get_state();
+    const st = await api.get_state(true);
     const running = st.build.running;
+    st.settings_schema = S.state.settings_schema;     // static, sent only by refresh()
     S.state = st;
+    document.body.classList.toggle("is-playing", isPlaying());
     if (S.view === "setup" && (running || S.wasRunning)) {
       if (running && S.step !== 2) gotoStep(2);
       renderJobs();
@@ -742,13 +755,20 @@ window.addEventListener("mousemove", (e) => {
 function pollGamepad() {
   const prev = {};
   const press = (pad, i) => pad.buttons[i] && pad.buttons[i].pressed;
+  let resync = false;
   function frame() {
+    if (document.body.classList.contains("is-playing")) {
+      resync = true;                       // the game has the controller: just wait
+      setTimeout(frame, 500);
+      return;
+    }
     const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
     for (const pad of pads) {
       const now = {
         left: press(pad, 14) || pad.axes[0] < -0.6, right: press(pad, 15) || pad.axes[0] > 0.6,
         a: press(pad, 0), b: press(pad, 1), x: press(pad, 2), y: press(pad, 3),
       };
+      if (resync) { prev[pad.index] = now; continue; }   // a button still held from the game is no press
       const was = prev[pad.index] || {};
       const edge = (k) => now[k] && !was[k];
       const anyPressed = pad.buttons.some((b) => b && b.pressed) || pad.axes.some((a) => Math.abs(a) > 0.5);
@@ -766,6 +786,7 @@ function pollGamepad() {
       }
       prev[pad.index] = now;
     }
+    resync = false;
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -808,6 +829,11 @@ async function updateInit() {
   $("#update-auto").onchange = (e) => api.set_pref("update_check", e.target.checked);
   try {
     U.s = await api.update_state();
+    if (U.s.managed) {           // Flatpak: the system's software updates update the app
+      $("#btn-update-check").style.display = "none";
+      $("#update-auto").closest("label").style.display = "none";
+      return;
+    }
     $("#update-auto").checked = U.s.auto;
     renderUpdate();
     if (U.s.auto) await updateCheck(false);

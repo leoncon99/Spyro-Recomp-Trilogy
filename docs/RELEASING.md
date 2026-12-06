@@ -9,6 +9,10 @@ Notes for the maintainer.
 3. Create a GitHub release with tag `v<version>` on `main` and attach **both**
    files. The in-app updater only installs a release whose checksum file is
    present, and it follows the latest non-prerelease release.
+   Once the release is published, the **Flatpak** workflow builds the Linux
+   bundle and attaches `SpyroRecompTrilogy-linux.flatpak` and its `.sha256`
+   to it by itself (about 5 minutes). Also raise the `<release>` entry in
+   `flatpak/io.github.leoncon99.SpyroRecompTrilogy.metainfo.xml`.
 4. If kit files changed (anything under `kits/`), raise `KIT_STAMP` in
    `backend/catalog.py`, so the library asks players to rebuild their games.
 

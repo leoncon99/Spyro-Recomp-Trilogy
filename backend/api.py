@@ -24,7 +24,9 @@ class Api:
         self._updater = updater.Updater(VERSION)
 
     # ------------------------------------------------------------- state
-    def get_state(self) -> dict[str, Any]:
+    def get_state(self, light: bool = False) -> dict[str, Any]:
+        """Everything the UI shows. light=True (the regular status tick) leaves out
+        the settings list, which never changes while the app runs."""
         installed = builder.load_installed()
         games = []
         for g in GAMES:
@@ -42,7 +44,7 @@ class Api:
                 "running": self._is_running(g.id),
                 "playtime": playtime.get(g),
             })
-        return {
+        state = {
             "version": VERSION,
             "games": games,                     # one entry per edition (PAL / NTSC)
             "game_ids": list(GAME_IDS),
@@ -51,18 +53,22 @@ class Api:
             "data_dir": str(tools.data_dir()),
             "free_gb": round(tools.disk_free_gb(tools.data_dir()), 1),
             "platform": "windows" if tools.IS_WINDOWS else "linux",
-            "settings_schema": settings.SCHEMA,
         }
+        if not light:
+            state["settings_schema"] = settings.SCHEMA
+        return state
 
     # ------------------------------------------------------------ prefs
     # ----------------------------------------------------------- updates
     def update_state(self) -> dict[str, Any]:
         s = self._updater.snapshot()
         s["auto"] = self.get_prefs().get("update_check", True) is not False
+        s["managed"] = tools.IS_FLATPAK      # Flatpak updates the app itself
         return s
 
     def update_check(self) -> dict[str, Any]:
-        self._updater.check()
+        if not tools.IS_FLATPAK:
+            self._updater.check()
         return self.update_state()
 
     def update_install(self) -> dict[str, Any]:
@@ -335,6 +341,8 @@ def _dialog(webview, kind: str):
 
 def _exe_running(exe: Path) -> bool:
     """Is a process of this game executable running (any instance)?"""
+    if not tools.IS_WINDOWS:
+        return _linux_exe_running(exe)
     try:
         if tools.IS_WINDOWS:
             out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {exe.name}", "/NH", "/FO", "CSV"],
@@ -344,3 +352,20 @@ def _exe_running(exe: Path) -> bool:
         return subprocess.run(["pgrep", "-f", str(exe)], capture_output=True, timeout=10).returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
+
+
+def _linux_exe_running(exe: Path) -> bool:
+    """Linux: look through /proc (no pgrep needed, works inside a Flatpak)."""
+    want = str(exe.resolve())
+    try:
+        for d in os.listdir("/proc"):
+            if not d.isdigit():
+                continue
+            try:
+                if os.readlink(f"/proc/{d}/exe") == want:
+                    return True
+            except OSError:
+                continue
+    except OSError:
+        return False
+    return False
