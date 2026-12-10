@@ -365,6 +365,18 @@ class BuildRunner:
             # The toolchain's own DLLs must win over e.g. Git's (WINDOWS_TOOLCHAIN_TRAPS.md).
             env["PATH"] = self.toolchain_bin + os.pathsep + env.get("PATH", "")
             env["PSXRECOMP_TOOLCHAIN_DIR"] = str(Path(self.toolchain_bin).parent)
+        if not tools.IS_WINDOWS:
+            # Linux builds use the compiler of the Flatpak runtime (or the system).
+            # PSXRecomp would otherwise also take a toolchain pack the user installed
+            # for other projects under ~/.local/share/retcomm, whose sysroot does not
+            # match the runtime's libraries (issue #9, Steam Deck: openssl/evp.h).
+            # A private HOME hides that folder from the build only.
+            home = tools.data_dir() / "build-home"
+            home.mkdir(parents=True, exist_ok=True)
+            env["HOME"] = str(home)
+            for key in ("RETCOMM_DATA_HOME", "RETCOMM_TOOLCHAIN_DIR", "RETCOMM_TOOLCHAIN_CACHE",
+                        "PSXRECOMP_TOOLCHAIN_DIR"):
+                env.pop(key, None)
         flags = 0x08000000 if tools.IS_WINDOWS else 0  # CREATE_NO_WINDOW
         self._log(job, "$ " + " ".join(argv))
         self._proc = subprocess.Popen(argv, cwd=cwd, env=env, stdout=subprocess.PIPE,
