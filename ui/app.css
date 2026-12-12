@@ -184,6 +184,7 @@ main { flex: 1; min-height: 0; display: flex; }
 }
 .hint span + span { margin-left: 18px; }
 .hint kbd[class^="pad-"] { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; font-size: 12px; margin: 0 1px; }
+.ps-sym { display: block; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 .hint .dpad { width: 22px; height: 22px; vertical-align: -6px; margin-right: 4px; }
 .hint .dpad-v, .hint .dpad-c { fill: rgba(255,255,255,.18); }
 .hint .dpad-h { fill: var(--gold); }
@@ -421,6 +422,7 @@ body.is-playing .world .scene * { animation-play-state: paused; }   /* a game ru
 .ctl-name small { display: block; font-weight: 400; font-size: 12.5px; color: var(--mist); }
 .ps { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%;
       background: rgba(255,255,255,.08); font: 700 13px/1 var(--display); }
+.ps .ps-sym { width: 14px; height: 14px; }
 .ps-cross { color: #8fb2ff; } .ps-circle { color: #ff7f8f; } .ps-square { color: #ff9be0; } .ps-triangle { color: #5fd6b8; }
 .bind {
   min-width: 118px; max-width: 150px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.28);

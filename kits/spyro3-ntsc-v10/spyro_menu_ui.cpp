@@ -168,7 +168,10 @@ float key_chip(ImDrawList *dl, ImVec2 p, float s, const char *label, float h) {
     const ImVec2 ts = text_size(F.key, label);
     const float w = std::max(h, ts.x + 14 * s);
     dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), white(0.10f), 6 * s);
-    text(dl, F.key, ImVec2(p.x + (w - ts.x) * 0.5f, p.y + (h - ts.y) * 0.5f), rgb(kText), label);
+    /* vertically on the capital height (ink of "H"), like the round chips */
+    float ty = p.y + (h - ts.y) * 0.5f;
+    if (const ImFontGlyph *g = F.key->FindGlyph((ImWchar)'H')) ty = p.y + h * 0.5f - (g->Y0 + g->Y1) * 0.5f;
+    text(dl, F.key, ImVec2(p.x + (w - ts.x) * 0.5f, ty), rgb(kText), label);
     return w;
 }
 
@@ -196,8 +199,12 @@ float pad_chip(ImDrawList *dl, ImVec2 p, float s, Pad b, float h) {
     dl->AddCircleFilled(c, r, white(0.10f), 24);
     if (b == PAD_A || b == PAD_B) {
         const char *t = b == PAD_A ? "A" : "B";
-        const ImVec2 ts = text_size(F.key, t);
-        text(dl, F.key, ImVec2(c.x - ts.x * 0.5f, c.y - ts.y * 0.5f), rgb(b == PAD_A ? kPadA : kPadB), t);
+        /* centred on the letter's ink: the line box adds the font's descent
+         * below it, which left the letter visibly low in the circle */
+        ImVec2 o(c.x - text_size(F.key, t).x * 0.5f, c.y - F.key->FontSize * 0.5f);
+        if (const ImFontGlyph *g = F.key->FindGlyph((ImWchar)t[0]))
+            o = ImVec2(c.x - (g->X0 + g->X1) * 0.5f, c.y - (g->Y0 + g->Y1) * 0.5f);
+        text(dl, F.key, o, rgb(b == PAD_A ? kPadA : kPadB), t);
     } else if (b == PAD_CROSS) {
         const float k = r * 0.42f;
         dl->AddLine(ImVec2(c.x - k, c.y - k), ImVec2(c.x + k, c.y + k), rgb(kCross), 2.0f * s);

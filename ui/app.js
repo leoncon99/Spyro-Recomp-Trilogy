@@ -557,7 +557,7 @@ function renderControls(binds) {
       const none = !v || v === "None";
       return `<button class="bind ${none ? "is-none" : ""}" data-dev="${dev}" data-btn="${b}">${esc(none ? t("ctl.none") : dev === "keys" ? keyLabel(v) : padLabel(v))}</button>`;
     };
-    body.append(h(`<tr><td><div class="ctl-name"><span class="ps ps-${b}">${PS_GLYPH[b]}</span>
+    body.append(h(`<tr><td><div class="ctl-name"><span class="ps ps-${b}">${PS_SYM[b] || PS_GLYPH[b]}</span>
       <span>${esc(t("btn." + b))}${act ? `<small>${esc(act)}</small>` : ""}</span></div></td>
       <td>${cell("keys", k)}</td><td>${cell("pad", p)}</td></tr>`));
   }
@@ -726,15 +726,23 @@ const DPAD = `<svg class="dpad" viewBox="0 0 24 24" aria-hidden="true">
   <path class="dpad-v" d="M9 2h6v7h-6zM9 15h6v7h-6z"/>
   <path class="dpad-h" d="M2 9h7v6h-7zM15 9h7v6h-7z"/>
   <rect class="dpad-c" x="9" y="9" width="6" height="6"/></svg>`;
+/* PlayStation symbols drawn as shapes: font glyphs for these sit at different
+ * heights from font to font (Windows, Linux), off the middle of the chip. */
+const PS_SYM = {
+  cross: `<svg class="ps-sym" viewBox="0 0 12 12" aria-label="Cross"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>`,
+  triangle: `<svg class="ps-sym" viewBox="0 0 12 12" aria-label="Triangle"><path d="M6 2.2l4.2 7.3H1.8z"/></svg>`,
+  square: `<svg class="ps-sym" viewBox="0 0 12 12" aria-label="Square"><rect x="2.4" y="2.4" width="7.2" height="7.2" rx=".6"/></svg>`,
+  circle: `<svg class="ps-sym" viewBox="0 0 12 12" aria-label="Circle"><circle cx="6" cy="6" r="3.9"/></svg>`,
+};
 function renderHint() {
   const el = $("#pad-hint");
   if (!el) return;
   const sw = S.state && S.view === "library" && activeEditions().length > 1;
   if (lastInput === "pad") {
     el.innerHTML = `<span>${DPAD} ${esc(t("hint.choose"))}</span>`
-      + `<span><kbd class="pad-a">A</kbd><kbd class="pad-x">✕</kbd> ${esc(t("hint.play"))}</span>`
-      + `<span><kbd class="pad-y">Y</kbd><kbd class="pad-t">△</kbd> ${esc(t("hint.settings"))}</span>`
-      + (sw ? `<span><kbd class="pad-xb">X</kbd><kbd class="pad-s">□</kbd> ${esc(t("hint.edition"))}</span>` : "");
+      + `<span><kbd class="pad-a">A</kbd><kbd class="pad-x">${PS_SYM.cross}</kbd> ${esc(t("hint.play"))}</span>`
+      + `<span><kbd class="pad-y">Y</kbd><kbd class="pad-t">${PS_SYM.triangle}</kbd> ${esc(t("hint.settings"))}</span>`
+      + (sw ? `<span><kbd class="pad-xb">X</kbd><kbd class="pad-s">${PS_SYM.square}</kbd> ${esc(t("hint.edition"))}</span>` : "");
   } else {
     el.innerHTML = `<span><kbd>←</kbd><kbd>→</kbd> ${esc(t("hint.choose"))}</span>`
       + `<span><kbd>Enter</kbd> ${esc(t("hint.play"))}</span><span><kbd>E</kbd> ${esc(t("hint.settings"))}</span>`

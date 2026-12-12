@@ -411,8 +411,12 @@ float pad_chip(Canvas &c, Pad b, float x, float cy, float h) {
     fill_circle(c, cx, cy, r, kWhite, 0.10f);
     const float k = r * 0.42f;
     auto letter = [&](const char *l, uint32_t col) {
+        /* centred on the letter's ink, not its advance and a guessed cap height */
         const float fs = h * 0.56f;
-        draw_text(c, g_display, fs, cx - text_width(g_display, fs, l) * 0.5f, cy + fs * 0.36f, l, col);
+        const float sc = stbtt_ScaleForPixelHeight(&g_display.info, fs);
+        int x0, y0, x1, y1;
+        stbtt_GetCodepointBitmapBox(&g_display.info, (unsigned char)l[0], sc, sc, &x0, &y0, &x1, &y1);
+        draw_text(c, g_display, fs, cx - (x0 + x1) * 0.5f, cy - (y0 + y1) * 0.5f, l, col);
     };
     switch (b) {
     case Pad::A: letter("A", kPadA); break;
@@ -443,7 +447,11 @@ float key_chip(Canvas &c, const char *label, float x, float cy, float h) {
     const float tw = text_width(g_display, fs, label);
     const float w = std::max(h, tw + h * 0.58f);
     fill_rrect(c, x, cy - h * 0.5f, w, h, h * 0.25f, kWhite, 0.10f);
-    draw_text(c, g_display, fs, x + (w - tw) * 0.5f, cy + fs * 0.36f, label, kText);
+    /* vertically on the capital height (ink of "H"), like the round chips */
+    const float sc = stbtt_ScaleForPixelHeight(&g_display.info, fs);
+    int x0, y0, x1, y1;
+    stbtt_GetCodepointBitmapBox(&g_display.info, 'H', sc, sc, &x0, &y0, &x1, &y1);
+    draw_text(c, g_display, fs, x + (w - tw) * 0.5f, cy - (y0 + y1) * 0.5f, label, kText);
     return w;
 }
 
@@ -516,6 +524,8 @@ void window_size(int *w, int *h) {
 }
 
 void paint(int selected, const char *unavailable, bool pad) {
+    /* Load waits for a second press on this slot (framework patch level 17). */
+    const bool arm = psx_savestate_menu_confirm_load() == selected;
     Canvas &c = g_canvas;
     char key[32] = "F7";
 #ifndef SPYRO_SSUI_PREVIEW
@@ -640,6 +650,10 @@ void paint(int selected, const char *unavailable, bool pad) {
         const std::string when = s.used ? tr("Saved ", "Gespeichert am ") + format_time(s.mtime)
                                         : std::string(tr("Nothing saved here yet", "Hier ist noch nichts gespeichert"));
         draw_text(c, g_body, 17 * u, px0, ny + 30 * u, when.c_str(), kMist);
+        if (arm && s.used)
+            draw_text(c, g_bold, 17 * u, px0, ny + 58 * u,
+                      tr("Loading replaces your current progress.",
+                         "Laden ersetzt deinen aktuellen Fortschritt."), kEmber);
     }
 
     /* Footer: what each button does, for the device used last. */
@@ -649,12 +663,20 @@ void paint(int selected, const char *unavailable, bool pad) {
         x = draw_text(c, g_body, ls, x + 8 * u, fy + ls * 0.36f, text, dim ? kFaint : kMist) + 22 * u;
     };
     const bool no_load = blocked || !g_slots[selected].used;
+    /* "Load", or the prompt for the second press, in gold */
+    auto load_label = [&]() {
+        if (arm && !no_load)
+            x = draw_text(c, g_bold, ls, x + 8 * u, fy + ls * 0.36f,
+                          tr("Press again to load", "Zum Laden nochmal drücken"), kGold) + 22 * u;
+        else
+            label(tr("Load", "Laden"), no_load);
+    };
     if (pad) {
         x += dpad_chip(c, x, fy, bs);
         label(tr("Choose slot", "Slot wählen"), false);
         x += pad_chip(c, Pad::A, x, fy, bs) + g;
         x += pad_chip(c, Pad::Cross, x, fy, bs);
-        label(tr("Load", "Laden"), no_load);
+        load_label();
         x += pad_chip(c, Pad::X, x, fy, bs) + g;
         x += pad_chip(c, Pad::Square, x, fy, bs);
         label(tr("Save", "Speichern"), blocked);
@@ -666,8 +688,9 @@ void paint(int selected, const char *unavailable, bool pad) {
         x += arrow_chip(c, Arrow::Down, x, fy, bs);
         label(tr("Choose slot", "Slot wählen"), false);
         x += key_chip(c, "Enter", x, fy, bs);
-        label(tr("Load", "Laden"), no_load);
-        x += key_chip(c, "Shift", x, fy, bs) + g;
+        load_label();
+        x += key_chip(c, "Shift", x, fy, bs);
+        x = draw_text(c, g_bold, ls, x + 5 * u, fy + ls * 0.36f, "+", kMist) + 5 * u;
         x += key_chip(c, "Enter", x, fy, bs);
         label(tr("Save", "Speichern"), blocked);
         x += key_chip(c, "Esc", x, fy, bs);

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-16"
+PATCH_LEVEL = "spyro-patches-17"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -1185,6 +1185,74 @@ PATCHES += [
                                     "8×", "9× (≈ 4K)", "Match monitor", "Automatic (dynamic)"};''',
      '''const char *const kIresChoices[] = {"Original (1×)", "2×", "3× (720p)", "4× (1080p)", "6× (1440p)",
                                     "8×", "9× (4K)", "Match monitor", "Automatic (dynamic)"};'''),
+]
+
+
+# Level 17: loading a save state waits for a second press (issue #11). Loading
+# replaces the current progress at once, and on the keyboard Enter loads while
+# Shift+Enter saves, so a slip cost players their progress. The first Load on a
+# used slot arms it (the painter shows "Press again to load"); the second, at
+# least 150 ms later, loads. Moving to another slot or closing disarms it.
+PATCHES += [
+    (_SSM_H, 'void psx_savestate_menu_set_painter(PsxSavestateMenuPainter painter);',
+     '''void psx_savestate_menu_set_painter(PsxSavestateMenuPainter painter);
+/* Spyro Recomp Trilogy: the slot whose Load waits for a second press (-1: none). */
+void psx_savestate_menu_set_confirm_load(int slot);
+int  psx_savestate_menu_confirm_load(void);'''),
+    (_SSM_C, '''void psx_savestate_menu_set_painter(PsxSavestateMenuPainter painter)
+{
+    s_painter = painter;
+    s_dirty = 1;
+}''',
+     '''void psx_savestate_menu_set_painter(PsxSavestateMenuPainter painter)
+{
+    s_painter = painter;
+    s_dirty = 1;
+}
+
+static int s_confirm_load = -1;
+
+void psx_savestate_menu_set_confirm_load(int slot)
+{
+    if (s_confirm_load != slot)
+        s_dirty = 1;
+    s_confirm_load = slot;
+}
+
+int psx_savestate_menu_confirm_load(void)
+{
+    return s_confirm_load;
+}'''),
+    (_MAIN, '''    psx_savestate_menu_set_unavailable(unavailable);
+    psx_savestate_menu_set_state(savestate_menu_open, savestate_menu_slot);
+}''',
+     '''    psx_savestate_menu_set_unavailable(unavailable);
+    if (!savestate_menu_open || savestate_menu_slot != psx_savestate_menu_confirm_load())
+        psx_savestate_menu_set_confirm_load(-1);  /* another slot or closed: disarm */
+    psx_savestate_menu_set_state(savestate_menu_open, savestate_menu_slot);
+}'''),
+    (_MAIN, '''static void savestate_menu_submit(int save) {
+    if (savestate_submit_slot(savestate_menu_slot, save) && savestate_menu_open) {''',
+     '''static void savestate_menu_submit(int save) {
+    /* Spyro Recomp Trilogy: loading replaces the current progress, so the
+     * first press on a used slot only arms it and a second press loads. The
+     * 150 ms keep one keypress read twice (event and keyboard-as-pad) from
+     * arming and confirming at once. */
+    static uint32_t armed_at;
+    int unavailable = 0;
+    psx_savestate_menu_get_state(nullptr, nullptr, &unavailable);
+    if (!save && !unavailable && savestate_slot_exists(savestate_menu_slot)) {
+        const uint32_t now = (uint32_t)SDL_GetTicks();
+        if (psx_savestate_menu_confirm_load() != savestate_menu_slot) {
+            psx_savestate_menu_set_confirm_load(savestate_menu_slot);
+            armed_at = now;
+            return;
+        }
+        if (now - armed_at < 150)
+            return;
+    }
+    psx_savestate_menu_set_confirm_load(-1);
+    if (savestate_submit_slot(savestate_menu_slot, save) && savestate_menu_open) {'''),
 ]
 
 
