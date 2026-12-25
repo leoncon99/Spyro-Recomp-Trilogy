@@ -34,6 +34,10 @@ no prebuilt games** – everything is created on your PC from your images.
   and loading flights. Title screens, storybook pages and cutscenes stay 4:3,
   so nothing odd shows up at their edges. On NTSC the black bars are hidden
   in 16:9.
+- **Greater draw distance** (off by default, Spyro 1 for now): textured,
+  detailed scenery reaches four times as far, and objects such as gems and
+  enemies are drawn twice as far away. Only drawing changes: objects behave
+  as in the original. Spyro 2 and 3 are planned.
 - **Hide black borders** (NTSC versions): the NTSC games leave thin black bars
   at the top and bottom that a CRT TV hid. This option removes them and fills
   a 4:3 picture, like a CRT did. Off by default.
@@ -41,8 +45,9 @@ no prebuilt games** – everything is created on your PC from your images.
   same settings in the same order as the app. A change in one shows in the
   other. Changing a setting that needs a restart resumes right where you were.
 - **Save states:** twelve slots with a picture and the time, in their own
-  menu (F7 · Select+R1). F5 quick-saves, Shift+F5 loads the quick save. They
-  sit next to the game's own memory-card saves and never replace them.
+  menu (F7 · Select+R1). Loading a slot asks for a second press, so a slip
+  never costs your progress. F5 quick-saves, Shift+F5 loads the quick save.
+  They sit next to the game's own memory-card saves and never replace them.
 - **Rewind** (off by default, Settings → Assists): F8 or Select+R3 shows the
   last 12 seconds as a film strip – pick a moment and carry on from there.
 - **Frame-rate display and replays** (both off by default, Settings →
