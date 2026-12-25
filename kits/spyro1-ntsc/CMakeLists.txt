@@ -55,7 +55,7 @@ psxrecomp_add_game_runtime(psx-runtime
     GEN_MARKER "generated/SCUS_942.28_dispatch.c"
     GEN_FULL_GLOB "generated/SCUS_942.28_full_*.c"
     CODEGEN_SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/codegen_setup.c"
-    EXTRAS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/spyro_widescreen.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_drawdist.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_crop.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu_ui.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_savestate_ui.cpp"
+    EXTRAS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/spyro_widescreen.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_drawdist.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_fps.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_crop.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu_ui.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_savestate_ui.cpp"
 )
 
 # Which game the in-game menu belongs to (title, gem colours).
@@ -67,6 +67,11 @@ set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_widescreen.c"
 # renderers: regular and shiny (t4) and the plain one most objects use (a0).
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_drawdist.c"
     PROPERTIES COMPILE_DEFINITIONS "SPYRO_DD_LOD_HOOKS=0x800259B4u,0x8002621Cu,0x800267B4u;SPYRO_DD_LOD_WORDS=0x3C028007u,0x001291C2u,0x8C330018u;SPYRO_DD_LOD_REGS=22,19,21;SPYRO_DD_MOBY_HOOKS=0x8001F214u,0x800209C0u,0x80022B44u;SPYRO_DD_MOBY_WORDS=0x8FA20010u,0x8FA20010u,0x8FC20010u;SPYRO_DD_MOBY_REGS=12,12,4")
+
+# Higher frame rate: the main loop's delta clamp and the frame waits of
+# every draw state.
+set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_fps.c"
+    PROPERTIES COMPILE_DEFINITIONS "SPYRO_FPS_DELTA_HOOK=0x80012244u;SPYRO_FPS_DELTA_ADDR=0x800756CCu;SPYRO_FPS_WAIT_HOOKS=0x8001A374u,0x8001A3A8u,0x8001C5E8u,0x8001C61Cu,0x8001C9BCu,0x8001C9F0u,0x8001D684u,0x8001D6B8u,0x8001E1A8u,0x8001E1DCu,0x8001E624u,0x8001E658u,0x8001EAECu,0x8001EB20u,0x8001ECC8u,0x8001ECFCu,0x8001F0C4u,0x8001F0F8u")
 
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_crop.c"
     PROPERTIES COMPILE_DEFINITIONS "SPYRO_CROP_ROWS=8")

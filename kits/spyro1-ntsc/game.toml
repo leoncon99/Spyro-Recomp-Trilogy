@@ -31,7 +31,7 @@ known_crc32 = [
 
 [recompiler]
 # Widescreen (spyro_widescreen.c): right after the camera matrices are built.
-mod_instruction_sites = ["0x80033E24", "0x800259B4", "0x8002621C", "0x800267B4", "0x8001F214", "0x800209C0", "0x80022B44"]
+mod_instruction_sites = ["0x80033E24", "0x800259B4", "0x8002621C", "0x800267B4", "0x8001F214", "0x800209C0", "0x80022B44", "0x80012244", "0x8001A374", "0x8001A3A8", "0x8001C5E8", "0x8001C61C", "0x8001C9BC", "0x8001C9F0", "0x8001D684", "0x8001D6B8", "0x8001E1A8", "0x8001E1DC", "0x8001E624", "0x8001E658", "0x8001EAEC", "0x8001EB20", "0x8001ECC8", "0x8001ECFC", "0x8001F0C4", "0x8001F0F8"]
 seeds = "seeds/ghidra_funcs.txt"
 out_dir = "generated"
 strict = true
@@ -64,3 +64,11 @@ gameplay_state_values = ["0x0", "0x1", "0x2", "0x3", "0x4", "0x5", "0x6", "0x7",
 gte_game_mode = true
 native_wide = false
 auto_ui_squash = true
+
+[timing]
+# Higher frame rate (spyro_fps.c): a 60 fps frame needs more game code per
+# VBlank than the PlayStation's CPU had. The scale lets each instruction cost
+# a fraction of its time, but only while the high-fps mod holds the gate open;
+# otherwise the timing stays faithful.
+guest_cycle_scale = 3
+guest_cycle_scale_gated = true
