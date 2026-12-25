@@ -1,0 +1,23 @@
+format_version = 5
+id = "spyro.draw-distance"
+version = "1.0.0"
+name = "Greater draw distance"
+author = "Spyro Recomp Trilogy"
+description = "Detailed level geometry and objects reach further into the distance."
+resolver = "declarative"
+# Only drawing changes, so save states stay in the normal slots.
+save_compatibility = "shared"
+
+[[target]]
+game_id = "*"
+
+[[feature]]
+id = "draw-distance"
+name = "Greater draw distance"
+description = "Textured, detailed scenery and objects such as gems and enemies reach further out. Off keeps the original distances."
+group = "Enhancements"
+default_enabled = false
+
+[[plugin]]
+feature = "draw-distance"
+id = "spyro.draw-distance"

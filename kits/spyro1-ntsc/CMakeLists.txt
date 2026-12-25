@@ -55,12 +55,18 @@ psxrecomp_add_game_runtime(psx-runtime
     GEN_MARKER "generated/SCUS_942.28_dispatch.c"
     GEN_FULL_GLOB "generated/SCUS_942.28_full_*.c"
     CODEGEN_SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/codegen_setup.c"
-    EXTRAS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/spyro_widescreen.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_crop.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu_ui.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_savestate_ui.cpp"
+    EXTRAS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/spyro_widescreen.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_drawdist.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_crop.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu_ui.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_savestate_ui.cpp"
 )
 
 # Which game the in-game menu belongs to (title, gem colours).
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_widescreen.c"
     PROPERTIES COMPILE_DEFINITIONS "SPYRO_WS_CAMERA_HOOK=0x80033E24u;SPYRO_WS_CAMERA_WORD=0x8FBF005Cu;SPYRO_WS_CAMERA_REG=-1;SPYRO_WS_MATRIX_A=0x80076DD0;SPYRO_WS_MATRIX_B=0x80076DE4;SPYRO_WS_STATE_ADDR=0x800757D8u;SPYRO_WS_STATES=0x1FFFu;SPYRO_WS_LEVEL_ADDR=0x8007596Cu")
+
+# Greater draw distance: the LOD distance in the three world renderers right
+# after its load (s6, s3, s5), and the object cull distance in the regular and
+# shiny moby renderers (t4).
+set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_drawdist.c"
+    PROPERTIES COMPILE_DEFINITIONS "SPYRO_DD_LOD_HOOKS=0x800259B4u,0x8002621Cu,0x800267B4u;SPYRO_DD_LOD_WORDS=0x3C028007u,0x001291C2u,0x8C330018u;SPYRO_DD_LOD_REGS=22,19,21;SPYRO_DD_MOBY_HOOKS=0x8001F214u,0x800209C0u;SPYRO_DD_MOBY_WORDS=0x8FA20010u,0x8FA20010u;SPYRO_DD_MOBY_REGS=12,12")
 
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_crop.c"
     PROPERTIES COMPILE_DEFINITIONS "SPYRO_CROP_ROWS=8")

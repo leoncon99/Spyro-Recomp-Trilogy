@@ -244,6 +244,8 @@ const STRINGS = {
     "set.smoothing.true": "Weich",
     "set.widescreen": "Breitbild (16:9)",
     "set.widescreen.help": "Zeigt links und rechts mehr von der Welt. Nur Titelbildschirm, Buch-Seiten und Zwischensequenzen bleiben 4:3. In 16:9 sind die schwarzen NTSC-Ränder ausgeblendet. Aus lässt das originale 4:3-Bild.",
+    "set.draw_distance": "Größere Sichtweite",
+    "set.draw_distance.help": "Texturierte, detaillierte Landschaft und Objekte wie Edelsteine und Gegner reichen weiter in die Ferne. Aus lässt die originalen Entfernungen.",
     "set.crop_borders": "Schwarze Ränder ausblenden",
     "set.crop_borders.help": "Die NTSC-Versionen lassen oben und unten schmale schwarze Balken (auf alten Fernsehern unsichtbar). Das blendet sie aus und streckt das Bild leicht in die Höhe, wie ein Röhrenfernseher.",
     "set.dithering": "Dithering",

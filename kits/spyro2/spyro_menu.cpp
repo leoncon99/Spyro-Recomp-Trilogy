@@ -108,6 +108,9 @@ const Entry kGerman[] = {
     {"Widescreen (16:9)", "Breitbild (16:9)"},
     {"Shows more of the world at the sides. Applies with a quick restart.",
      "Zeigt links und rechts mehr von der Welt. Gilt nach kurzem Neustart."},
+    {"Greater draw distance", "Größere Sichtweite"},
+    {"Detailed scenery and objects reach further into the distance. Applies with a quick restart.",
+     "Detaillierte Landschaft und Objekte reichen weiter in die Ferne. Gilt nach kurzem Neustart."},
     {"Textures", "Texturen"},
     {"\"Smooth (3D world only)\" smooths the landscape but keeps text and menus sharp. Applies with a quick restart.",
      "„Weich (nur 3D-Welt)“ glättet Landschaft, lässt Schrift und Menüs aber scharf. Gilt nach kurzem Neustart."},
@@ -373,6 +376,12 @@ bool bundled(const char *pkg) {
 bool widescreen_offered() { return bundled("spyro.widescreen"); }
 int g_widescreen_session = -1;   // the state this session started with
 
+/* Session id 104: "Greater draw distance" switches the spyro.draw-distance
+ * mod feature (spyro_drawdist.c), also with the quick restart. */
+constexpr int kSessionDrawDistance = 104;
+bool drawdist_offered() { return bundled("spyro.draw-distance"); }
+int g_drawdist_session = -1;
+
 bool crop_offered() {
     if (g_exe_dir.empty() || spyro_crop_rows() <= 0) return false;
     std::FILE *f = std::fopen((g_exe_dir + "/mods/bundled/spyro.crop-borders/1.0.0/manifest.toml").c_str(), "rb");
@@ -452,12 +461,18 @@ int spyro_session_get(int setting, int *out) {
         *out = feature_get("spyro.widescreen", "widescreen");
         return 1;
     }
+    if (setting == kSessionDrawDistance) {
+        if (!out || !drawdist_offered()) return 0;
+        *out = feature_get("spyro.draw-distance", "draw-distance");
+        return 1;
+    }
     return g_inner_session_get ? g_inner_session_get(setting, out) : 0;
 }
 
 int spyro_session_enabled(int setting) {
     if (setting == kSessionCropBorders) return crop_offered() ? 1 : 0;
     if (setting == kSessionWidescreen) return widescreen_offered() ? 1 : 0;
+    if (setting == kSessionDrawDistance) return drawdist_offered() ? 1 : 0;
     return g_inner_session_enabled ? g_inner_session_enabled(setting) : 0;
 }
 
@@ -474,6 +489,13 @@ int spyro_session_set(int setting, int value) {
         if (g_widescreen_session < 0) g_widescreen_session = feature_get("spyro.widescreen", "widescreen");
         const int was = g_widescreen_session;
         if (!feature_set("spyro.widescreen", "widescreen", value ? 1 : 0)) return 0;
+        return (value ? 1 : 0) == was ? 1 : PSX_MENU_SESSION_AT_RESTART;   // quick restart
+    }
+    if (setting == kSessionDrawDistance) {
+        if (!drawdist_offered()) return 0;
+        if (g_drawdist_session < 0) g_drawdist_session = feature_get("spyro.draw-distance", "draw-distance");
+        const int was = g_drawdist_session;
+        if (!feature_set("spyro.draw-distance", "draw-distance", value ? 1 : 0)) return 0;
         return (value ? 1 : 0) == was ? 1 : PSX_MENU_SESSION_AT_RESTART;   // quick restart
     }
     const int rc = g_inner_session_set ? g_inner_session_set(setting, value) : 0;
@@ -575,6 +597,7 @@ int spyro_attach(void *ctx, void *window, void *gl, const PsxMenuHost *host) {
         g_exe_dir = cut == std::string::npos ? std::string(".") : g_exe_dir.substr(0, cut);
     }
     if (widescreen_offered()) g_widescreen_session = feature_get("spyro.widescreen", "widescreen");
+    if (drawdist_offered()) g_drawdist_session = feature_get("spyro.draw-distance", "draw-distance");
     return g_inner->attach(ctx, window, gl, &g_host);
 }
 

@@ -31,7 +31,7 @@ known_crc32 = [
 
 [recompiler]
 # Widescreen (spyro_widescreen.c): right after the camera matrices are built.
-mod_instruction_sites = ["0x80033E24"]
+mod_instruction_sites = ["0x80033E24", "0x800259B4", "0x8002621C", "0x800267B4", "0x8001F214", "0x800209C0"]
 seeds = "seeds/ghidra_funcs.txt"
 out_dir = "generated"
 strict = true

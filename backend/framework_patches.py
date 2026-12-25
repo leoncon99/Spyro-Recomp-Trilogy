@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-17"
+PATCH_LEVEL = "spyro-patches-18"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -1253,6 +1253,44 @@ int psx_savestate_menu_confirm_load(void)
     }
     psx_savestate_menu_set_confirm_load(-1);
     if (savestate_submit_slot(savestate_menu_slot, save) && savestate_menu_open) {'''),
+]
+
+
+# Level 18: "Greater draw distance" in the in-game menu (Graphics, after
+# Widescreen). Session 104 is answered by the game (spyro_menu.cpp), which
+# switches the spyro.draw-distance mod feature; the row shows only where the
+# kit ships that mod.
+PATCHES += [
+    (_PSXPROV, '''    {"graphics.widescreen", "Graphics", "Widescreen (16:9)",
+     "Shows more of the world at the sides. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+''',
+     '''    {"graphics.widescreen", "Graphics", "Widescreen (16:9)",
+     "Shows more of the world at the sides. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"graphics.draw_distance", "Graphics", "Greater draw distance",
+     "Detailed scenery and objects reach further into the distance. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+'''),
+    (_PSXPROV, '''        {"graphics.widescreen", 100},  /* answered by the game (Spyro Recomp Trilogy) */
+        {"graphics.antialiasing", PSX_MENU_SESSION_ANTIALIASING},
+        {"graphics.crt_filter", PSX_MENU_SESSION_CRT_FILTER},
+        {"display.scanlines", PSX_MENU_SESSION_SCANLINES},
+        {"display.smoothing", PSX_MENU_SESSION_SMOOTHING},
+        {"display.texture_filtering", PSX_MENU_SESSION_TEXTURE_FILTERING},
+        {"display.crop_borders", 101},  /* answered by the game (Spyro Recomp Trilogy) */
+        {"display.dithering", PSX_MENU_SESSION_DITHERING},
+        {"assist.rewind", 103},        /* Spyro Recomp Trilogy: rewind */''',
+     '''        {"graphics.widescreen", 100},  /* answered by the game (Spyro Recomp Trilogy) */
+        {"graphics.draw_distance", 104},  /* answered by the game (Spyro Recomp Trilogy) */
+        {"graphics.antialiasing", PSX_MENU_SESSION_ANTIALIASING},
+        {"graphics.crt_filter", PSX_MENU_SESSION_CRT_FILTER},
+        {"display.scanlines", PSX_MENU_SESSION_SCANLINES},
+        {"display.smoothing", PSX_MENU_SESSION_SMOOTHING},
+        {"display.texture_filtering", PSX_MENU_SESSION_TEXTURE_FILTERING},
+        {"display.crop_borders", 101},  /* answered by the game (Spyro Recomp Trilogy) */
+        {"display.dithering", PSX_MENU_SESSION_DITHERING},
+        {"assist.rewind", 103},        /* Spyro Recomp Trilogy: rewind */'''),
 ]
 
 

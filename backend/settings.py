@@ -81,6 +81,12 @@ SCHEMA += [
      "label": "Widescreen (16:9)", "group": "graphics",
      "help": "Shows more of the world at the sides. Only the title screen, the storybook pages and cutscenes "
              "stay 4:3. The NTSC black bars are hidden in 16:9. Off keeps the original 4:3 picture."},
+    # Greater draw distance (kits/common/spyro_drawdist.c): offered where the kit ships it.
+    {"id": "draw_distance", "section": "@mod", "mod": ("spyro.draw-distance", "draw-distance"),
+     "games": ("spyro1",), "kind": "bool", "default": False,
+     "label": "Greater draw distance", "group": "graphics",
+     "help": "Textured, detailed scenery and objects such as gems and enemies reach further into the "
+             "distance. Off keeps the original distances."},
 ]
 # Replays: PSXRecomp records every session as a .psxrpl file and says so on
 # start. The app can not play them, so they are off unless switched on.
@@ -98,7 +104,7 @@ SCHEMA += [
 # The app and the in-game menu (framework patch level 15) list the settings in
 # the same groups and order.
 _ORDER = ["fullscreen", "vsync", "show_fps",
-          "internal_resolution", "widescreen", "crop_borders", "texture_filtering", "smoothing",
+          "internal_resolution", "widescreen", "draw_distance", "crop_borders", "texture_filtering", "smoothing",
           "antialiasing_mode", "dithering", "pgxp",
           "crt_filter", "scanlines",
           "volume",
