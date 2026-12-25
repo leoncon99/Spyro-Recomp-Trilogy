@@ -11,8 +11,9 @@
  * the detailed world reaches further out. All readers use the same factor,
  * so the blend band between the two stays consistent.
  *
- * Objects: the moby renderers (regular and shiny) build each object's cull
- * distance from its class's render distance; it is scaled the same way, so
+ * Objects: the moby renderers (regular, shiny and the plain one most objects
+ * such as gems and enemies go through) build each object's cull distance
+ * from its render radius; it is scaled the same way, so
  * gems, enemies and props stay visible from further away. Only drawing
  * changes: what an object does is decided by its own update distance,
  * which the mod leaves alone.
