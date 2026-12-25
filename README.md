@@ -34,10 +34,12 @@ no prebuilt games** – everything is created on your PC from your images.
   and loading flights. Title screens, storybook pages and cutscenes stay 4:3,
   so nothing odd shows up at their edges. On NTSC the black bars are hidden
   in 16:9.
-- **Greater draw distance** (off by default, Spyro 1 for now): textured,
-  detailed scenery reaches four times as far, and objects such as gems and
-  enemies are drawn twice as far away. Only drawing changes: objects behave
-  as in the original. Spyro 2 and 3 are planned.
+- **Greater draw distance** (off by default): objects such as gems and
+  enemies are drawn twice as far away. In Spyro 1 the textured, detailed
+  scenery also reaches four times as far; Spyro 2 and 3 keep their original
+  level detail, because their level renderer fades out and drops scenery
+  beyond a fixed depth. Only drawing changes: objects behave as in the
+  original.
 - **Hide black borders** (NTSC versions): the NTSC games leave thin black bars
   at the top and bottom that a CRT TV hid. This option removes them and fills
   a 4:3 picture, like a CRT did. Off by default.

@@ -83,10 +83,10 @@ SCHEMA += [
              "stay 4:3. The NTSC black bars are hidden in 16:9. Off keeps the original 4:3 picture."},
     # Greater draw distance (kits/common/spyro_drawdist.c): offered where the kit ships it.
     {"id": "draw_distance", "section": "@mod", "mod": ("spyro.draw-distance", "draw-distance"),
-     "games": ("spyro1",), "kind": "bool", "default": False,
+     "games": ("spyro1", "spyro2", "spyro3"), "kind": "bool", "default": False,
      "label": "Greater draw distance", "group": "graphics",
-     "help": "Textured, detailed scenery and objects such as gems and enemies reach further into the "
-             "distance. Off keeps the original distances."},
+     "help": "Objects such as gems and enemies, and in Spyro 1 also the textured, detailed scenery, "
+             "reach further into the distance. Off keeps the original distances."},
 ]
 # Replays: PSXRecomp records every session as a .psxrpl file and says so on
 # start. The app can not play them, so they are off unless switched on.

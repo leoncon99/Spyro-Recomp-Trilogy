@@ -31,7 +31,8 @@ known_crc32 = [
 
 [recompiler]
 # Widescreen (spyro_widescreen.c): right after the camera matrices are built.
-mod_instruction_sites = ["0x800178B8"]
+# Greater draw distance (spyro_drawdist.c): the object cull and model-detail distances.
+mod_instruction_sites = ["0x800178B8", "0x80045CBC", "0x80046288"]
 seeds = "seeds/ghidra_funcs.txt"
 out_dir = "generated"
 strict = true
