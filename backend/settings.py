@@ -93,13 +93,7 @@ SCHEMA += [
     {"id": "stick_camera", "section": "@mod", "mod": ("spyro.stick-camera", "stick-camera"),
      "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
      "label": "Right-stick camera", "group": "camera",
-     "help": "The right stick turns the camera around Spyro. L2 and R2 still work."},
-    {"id": "stick_camera_tilt", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
-     "option": "tilt", "parent": "stick_camera",
-     "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": True,
-     "label": "Tilt to look down", "group": "camera",
-     "help": "Pushing the stick up raises the camera to look down on Spyro. "
-             "Off: the stick only turns left and right, the height stays the game's own."},
+     "help": "The right stick turns the camera around Spyro; pushing it up tilts the camera to look down on him. L2 and R2 still work."},
     {"id": "stick_camera_invert_x", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
      "option": "invert_x", "parent": "stick_camera",
      "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
@@ -138,7 +132,7 @@ _ORDER = ["fullscreen", "vsync", "show_fps",
           "antialiasing_mode", "dithering", "pgxp",
           "crt_filter", "scanlines",
           "volume",
-          "stick_camera", "stick_camera_tilt", "stick_camera_invert_x", "stick_camera_invert_y", "stick_camera_deadzone", "camera_hold",
+          "stick_camera", "stick_camera_invert_x", "stick_camera_invert_y", "stick_camera_deadzone", "camera_hold",
           "rewind", "record_replays"]
 SCHEMA.sort(key=lambda s: _ORDER.index(s["id"]))
 SCHEMA_BY_ID = {s["id"]: s for s in SCHEMA}

@@ -28,15 +28,6 @@ default_enabled = false
 
 [[option]]
 feature = "stick-camera"
-id = "tilt"
-label = "Tilt to look down"
-description = "Pushing the stick up raises the camera to look down on Spyro. Off: the stick only turns left and right."
-group = "Enhancements"
-type = "boolean"
-default = "true"
-
-[[option]]
-feature = "stick-camera"
 id = "invert_x"
 label = "Invert left/right"
 description = "Pushing right turns the camera to the left."
