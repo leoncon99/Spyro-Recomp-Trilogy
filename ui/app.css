@@ -318,7 +318,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .help-btn { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(255,255,255,.22);
   background: none; color: var(--mist); font: 700 12px/1 var(--body, inherit); cursor: pointer; padding: 0; opacity: 0;
   transition: opacity .15s; }
-.setting:hover .help-btn, .setting:focus-within .help-btn, .help-btn:focus-visible { opacity: 1; }
+.setting:hover .help-btn, .setting:focus-within .help-btn, .setting.help-open .help-btn { opacity: 1; }
 .set-hint { margin: 0; min-height: 2.8em; font-size: 13.5px; line-height: 1.4; color: var(--mist); }
 .setting select {
   appearance: none; color: var(--text); cursor: pointer; background: rgba(0,0,0,.3) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23b9aee0' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center;

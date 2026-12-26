@@ -46,6 +46,18 @@ group = "Enhancements"
 type = "boolean"
 default = "false"
 
+[[option]]
+feature = "stick-camera"
+id = "deadzone"
+label = "Dead zone (%)"
+description = "How far the stick has to move before the camera turns."
+group = "Enhancements"
+type = "integer"
+min = 5
+max = 50
+step = 5
+default = 25
+
 [[plugin]]
 feature = "stick-camera"
 id = "spyro.stick-camera"

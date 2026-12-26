@@ -497,7 +497,12 @@ function renderSettings(values) {
       const showHint = () => { $("#set-hint").textContent = help; };
       row.addEventListener("mouseenter", showHint);
       row.addEventListener("focusin", showHint);
-      $(".help-btn", row).onclick = () => { const p = $(".help", row); p.hidden = !p.hidden; };
+      $(".help-btn", row).onclick = (e) => {
+        const p = $(".help", row);
+        p.hidden = !p.hidden;
+        row.classList.toggle("help-open", !p.hidden);
+        e.currentTarget.blur();           /* a clicked "?" must not keep the row focused */
+      };
     }
     box.append(row);
   }

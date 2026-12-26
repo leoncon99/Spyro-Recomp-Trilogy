@@ -24,7 +24,7 @@
  * Addresses are this kit's own.
  *
  * Options (manifest [[option]], set in the app's Camera group): tilt (off:
- * the stick only turns), invert_x, invert_y; changes apply live.
+ * the stick only turns), invert_x, invert_y, deadzone (%); changes apply live.
  *
  * Per kit (compile definitions):
  *   SPYRO_CAM_POLL_HOOK      first instruction of the shoulder poll after it
@@ -74,7 +74,7 @@ static volatile int s_invert_x = 0;          /* 1: right turns left */
 static volatile int s_invert_y = 0;          /* 1: up looks down */
 static volatile int s_tilt_on = 1;           /* 0: the stick only turns */
 static int s_options_read;
-static volatile int s_deadzone = 28;         /* of 127 */
+static volatile int s_deadzone = 32;         /* of 127 (option "deadzone" in %, default 25) */
 static volatile int s_tilt_speed = SPYRO_CAM_TILT_SPEED;  /* per frame at full deflection */
 
 static volatile int s_fake_rx = -1, s_fake_ry = -1;   /* testing: stick from "spyro_cam stick" */
@@ -117,7 +117,16 @@ static int option_bool(const char* id, int fallback) {
     return strcmp(v, "true") == 0 || strcmp(v, "1") == 0;
 }
 
+static int pct_to_deadzone(int pct) {
+    if (pct < 0) pct = 0;
+    if (pct > 90) pct = 90;
+    return pct * 127 / 100;
+}
+
 static void read_options(void) {
+    char v[16];
+    if (psx_mod_option_value("spyro.stick-camera", "stick-camera", "deadzone", v, sizeof v) && v[0])
+        s_deadzone = pct_to_deadzone(atoi(v));
     s_tilt_on = option_bool("tilt", 1);
     s_invert_x = option_bool("invert_x", 0);
     s_invert_y = option_bool("invert_y", 0);
@@ -129,6 +138,7 @@ static int cam_option_changed(const char* option_id, const char* value) {
     if (strcmp(option_id, "tilt") == 0) s_tilt_on = on;
     else if (strcmp(option_id, "invert_x") == 0) s_invert_x = on;
     else if (strcmp(option_id, "invert_y") == 0) s_invert_y = on;
+    else if (strcmp(option_id, "deadzone") == 0) s_deadzone = pct_to_deadzone(value ? atoi(value) : 25);
     else return 0;
     return 1;
 }

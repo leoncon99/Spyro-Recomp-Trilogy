@@ -108,6 +108,11 @@ SCHEMA += [
      "option": "invert_y", "parent": "stick_camera",
      "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
      "label": "Invert up/down", "group": "camera", "help": "Pushing up looks down."},
+    {"id": "stick_camera_deadzone", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
+     "option": "deadzone", "parent": "stick_camera",
+     "games": ("spyro1",), "regions": ("PAL",), "kind": "int", "min": 5, "max": 50, "step": 5, "default": 25,
+     "label": "Dead zone (%)", "group": "camera",
+     "help": "How far the stick has to move before the camera turns. Raise it if the camera drifts on its own."},
 ]
 # Replays: PSXRecomp records every session as a .psxrpl file and says so on
 # start. The app can not play them, so they are off unless switched on.
@@ -129,7 +134,7 @@ _ORDER = ["fullscreen", "vsync", "show_fps",
           "antialiasing_mode", "dithering", "pgxp",
           "crt_filter", "scanlines",
           "volume",
-          "stick_camera", "stick_camera_tilt", "stick_camera_invert_x", "stick_camera_invert_y",
+          "stick_camera", "stick_camera_tilt", "stick_camera_invert_x", "stick_camera_invert_y", "stick_camera_deadzone",
           "rewind", "record_replays"]
 SCHEMA.sort(key=lambda s: _ORDER.index(s["id"]))
 SCHEMA_BY_ID = {s["id"]: s for s in SCHEMA}
@@ -195,7 +200,14 @@ def _modopt_get(game: Game, s: dict) -> Any:
             vals = f.get("values", {})
             if hasattr(vals, "get") and s["option"] in vals:
                 v = _plain(vals[s["option"]])
-                return str(v).lower() == "true" if s["kind"] == "bool" else v
+                if s["kind"] == "bool":
+                    return str(v).lower() == "true"
+                if s["kind"] == "int":
+                    try:
+                        return max(s["min"], min(s["max"], int(v)))
+                    except (TypeError, ValueError):
+                        return s["default"]
+                return v
     return s["default"]
 
 
