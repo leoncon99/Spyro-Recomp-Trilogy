@@ -38,6 +38,7 @@
  *   SPYRO_CAM_YAW_MAX        what L2/R2 write there
  *   SPYRO_CAM_RECENTER_GP    the camera's recentre timer, gp-relative offset
  *   SPYRO_CAM_RECENTER_TICKS what a held button keeps it at
+ *   SPYRO_CAM_VIEW_GP        the game's "Spyro can be seen" flag, gp-relative
  *   SPYRO_CAM_DELTA          the game's frame delta the timer counts down by
  *   SPYRO_CAM_PAD_HELD       Spyro's held-buttons word (game bit layout)
  *   SPYRO_CAM_CTRL_FLAGS     Spyro's control flags; bit 0x1000 refuses turning
@@ -70,11 +71,13 @@
  * camera by at most TILT_SPLIT and aims the rest; lowered further it sank
  * towards the ground, the game's check for a clear view to Spyro failed
  * and the game pulled the camera around on its own. Aiming up moves Spyro
- * down the screen; once he leaves it the game turns the camera sideways to
- * find him (it knows nothing of the tilt), so the up tilt also backs off as
- * long as the game counts him off-centre. */
+ * down the screen. The game's view check (SPYRO_CAM_VIEW_GP, cleared when a
+ * point just below Spyro cannot be seen) then lets the camera drift and,
+ * after half a second, picks another camera angle, turning it sideways (it
+ * knows nothing of the tilt). The off-centre count stays 0 in the passive
+ * camera, so the up tilt backs off on the view check instead. */
 #define TILT_UP     0x240
-#define TILT_DOWN  (-0x1C0)
+#define TILT_DOWN  (-0x100)
 #define TILT_SPLIT  0x60
 /* Tilt speed per frame at full deflection: as fast as the L2/R2 turn. With
  * the follow spring's usual preset the turn settles at manual yaw x 4 / 256
@@ -222,9 +225,10 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
 
     /* Tilt: accumulate, release while Spyro moves with the stick at rest or
      * when the game recentres. */
-    const int off_screen = cpu->read_word(CAM_OFF_CENTER) != 0;
+    const int off_screen = cpu->read_word(cpu->gpr[28] + SPYRO_CAM_VIEW_GP) == 0 ||
+                           cpu->read_word(CAM_OFF_CENTER) != 0;
     if (s_tilt < 0 && off_screen && !looking) {
-        s_tilt += 0x10;
+        s_tilt += 0x30;
         if (s_tilt > 0) s_tilt = 0;
     } else if (sy != 0 && !flags_refuse && !looking) {
         s_tilt += (s_invert_y ? sy : -sy) * s_tilt_speed / 127;   /* stick up (raw < 128) looks up */
