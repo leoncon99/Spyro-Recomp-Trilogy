@@ -141,8 +141,10 @@ def check(target: Path) -> dict:
     free = shutil.disk_usage(parent).free
     if not same and free < need * 1.05 + 200e6:
         raise StorageError("storage.err_space", need=round(need / 1e9, 1), free=round(free / 1e9, 1))
+    # A fresh install only holds a few small settings files: nothing to move
+    # worth mentioning, the new folder is simply where everything goes from now on.
     return {"target": str(target), "need_gb": round(need / 1e9, 1), "free_gb": round(free / 1e9, 1),
-            "same_drive": same}
+            "same_drive": same, "empty": need < 5e6}
 
 
 def _same_drive(a: Path, b: Path) -> bool:

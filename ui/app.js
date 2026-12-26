@@ -637,7 +637,7 @@ function confirmBox(title, text, yes) {
 /* ------------------------------------------------------------------ storage
  * Where tools, built games and saves live (issue #13). The backend moves
  * everything; this dialog shows the folder, starts a move and its progress. */
-const ST = { info: null, moving: false };
+const ST = { info: null, moving: false, empty: false };
 
 function storageButtons() {
   api.storage_info().then((i) => {
@@ -697,7 +697,8 @@ async function storagePoll(full) {
   if (!i.ok) $("#storage-change").disabled = false;
   if (wasMoving && !ST.moving) {
     if (mv.state === "done") {
-      storageMsg(mv.leftover ? t("storage.done_leftover", { path: mv.leftover }) : t("storage.done"), false);
+      storageMsg(mv.leftover ? t("storage.done_leftover", { path: mv.leftover })
+        : t(ST.empty ? "storage.done_empty" : "storage.done"), false);
       refresh();
       api.storage_info(true).then((x) => {
         ST.info = x;
@@ -710,10 +711,14 @@ async function storagePoll(full) {
   if (ST.moving) setTimeout(() => storagePoll(), 300);
 }
 
-async function storageStart(target, need, free, same) {
-  const text = same ? t("storage.confirm_same", { path: target })
-    : t("storage.confirm", { path: target, need: num(need), free: num(free) });
-  if (!(await confirmBox(t("storage.confirm_q"), text, t("storage.move")))) return;
+async function storageStart(c) {
+  const target = c.target;
+  const text = c.empty ? t("storage.confirm_empty", { path: target })
+    : c.same_drive ? t("storage.confirm_same", { path: target })
+      : t("storage.confirm", { path: target, need: num(c.need_gb), free: num(c.free_gb) });
+  if (!(await confirmBox(t(c.empty ? "storage.confirm_empty_q" : "storage.confirm_q"), text,
+    t(c.empty ? "storage.use" : "storage.move")))) return;
+  ST.empty = !!c.empty;
   const r = await api.storage_move(target);
   if (r && r.error) return storageMsg(storageErr(r.error), true);
   storageMsg("");
@@ -726,13 +731,13 @@ async function storageChange() {
   const c = await api.storage_pick();
   if (!c || c.cancel) return;
   if (c.error) return storageMsg(storageErr(c.error), true);
-  await storageStart(c.target, c.need_gb, c.free_gb, c.same_drive);
+  await storageStart(c);
 }
 
 async function storageReset() {
   const c = await api.storage_check(ST.info.default, true);
   if (c.error) return storageMsg(storageErr(c.error), true);
-  await storageStart(c.target, c.need_gb, c.free_gb, c.same_drive);
+  await storageStart(c);
 }
 
 async function storageForget() {
