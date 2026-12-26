@@ -131,6 +131,12 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
     if (sx != 0 && !refused && !(held & (PAD_L2 | PAD_R2))) {
         const int yaw = (s_invert_x ? -sx : sx) * SPYRO_CAM_YAW_MAX / 127;
         cpu->write_word(cpu->gpr[28] + SPYRO_CAM_YAW_GP, (uint32_t)yaw);
+    } else if (sy != 0 && !(held & (PAD_L2 | PAD_R2))) {
+        /* While Spyro stands still the passive camera holds its angles unless
+         * a manual turn is set, so a pure tilt did nothing until he moved.
+         * The least turn wakes it without turning noticeably (psx-spyro does
+         * the same for the mouse). */
+        cpu->write_word(cpu->gpr[28] + SPYRO_CAM_YAW_GP, 1u);
     }
 
     /* Tilt: accumulate, release while Spyro moves with the stick at rest. */
