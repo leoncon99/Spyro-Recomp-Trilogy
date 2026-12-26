@@ -32,8 +32,6 @@
  *   SPYRO_CAM_POLL_WORD      its instruction word
  *   SPYRO_CAM_YAW_GP         the manual yaw word, gp-relative offset
  *   SPYRO_CAM_YAW_MAX        what L2/R2 write there
- *   SPYRO_CAM_PRESET_HOOK    first instruction of ApplySphericalPreset
- *   SPYRO_CAM_PRESET_WORD    its word
  *   SPYRO_CAM_PAD_HELD       Spyro's held-buttons word (game bit layout)
  *   SPYRO_CAM_CTRL_FLAGS     Spyro's control flags; bit 0x1000 refuses turning
  *   SPYRO_CAM_BASE           g_Camera
@@ -79,8 +77,10 @@ static volatile int s_tilt_speed = SPYRO_CAM_TILT_SPEED;  /* per frame at full d
 
 static volatile int s_fake_rx = -1, s_fake_ry = -1;   /* testing: stick from "spyro_cam stick" */
 static int s_tilt;                           /* accumulated tilt, look-mode units */
-static int s_applied;                        /* tilt already in the camera's angles */
-static int s_preset_fresh;                   /* target angles reloaded this frame */
+static int s_spring_applied;                 /* tilt already in the spring's angles */
+static int s_target_valid;                   /* the target words below are ours */
+static int s_target_elev, s_target_off;      /* what this code last wrote into the target */
+static int s_target_c, s_target_o;           /* the tilt parts in them */
 static int s_rest_frames;                    /* frames Spyro moved with the stick at rest */
 
 /* -127..127 past the dead zone, scaled back to the full range. */
@@ -143,15 +143,8 @@ static int cam_option_changed(const char* option_id, const char* value) {
     return 1;
 }
 
-static void cam_preset(struct CPUState* cpu, uint32_t address) {
-    (void)cpu; (void)address;
-    s_preset_fresh = 1;
-}
-
 static void cam_poll(struct CPUState* cpu, uint32_t address) {
     (void)address;
-    const int fresh = s_preset_fresh;
-    s_preset_fresh = 0;
     if (!s_options_read) read_options();
 
     uint8_t sticks[4] = {128, 128, 128, 128};
@@ -201,18 +194,37 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
      * by this frame's change, into the angles the spring steps from (the way
      * psx-spyro moves them for the mouse), so the view follows the stick at
      * once instead of trailing behind the spring.
-     * A state that reloaded its target from the preset this frame gets the
-     * whole tilt; one that kept last frame's target (which already holds the
-     * earlier tilt) only gets the change. Not in the look mode, which tilts
-     * by itself. */
+     *
+     * Whether the game reloaded the target since last frame is read from the
+     * target itself: if it still holds what this code wrote, it carries the
+     * earlier tilt and only the change goes on; if the game wrote it again,
+     * the whole tilt does. (A flag set by the preset loader got this wrong
+     * when the loader also ran after the poll, so the tilt was added twice
+     * and the spring pulled the camera around on its own.)
+     *
+     * The look mode (Triangle) and the game's own camera lock take the
+     * angles over: the tilt is dropped then, so it is not added again on
+     * top of angles that no longer hold it. */
     if (looking || flags_refuse) {
-        s_applied = 0;                    /* the game owns the angles now */
+        s_tilt = 0;
+        s_spring_applied = 0;
+        s_target_valid = 0;
         return;
     }
-    const int from_target = fresh ? 0 : s_applied;
-    add_tilt(cpu, CAM_ELEV, CAM_OFFSET_ELEV, from_target, s_tilt, 0);
-    add_tilt(cpu, CAM_SPRING_ELEV, CAM_SPRING_OFFSET_ELEV, s_applied, s_tilt, 0xFFFu);
-    s_applied = s_tilt;
+    const int elev = (int)cpu->read_word(CAM_ELEV);
+    const int off = (int)cpu->read_word(CAM_OFFSET_ELEV);
+    const int c_new = tilt_coords(s_tilt), o_new = tilt_offset(s_tilt);
+    const int c_base = (s_target_valid && elev == s_target_elev) ? elev - s_target_c : elev;
+    const int o_base = (s_target_valid && off == s_target_off) ? off - s_target_o : off;
+    s_target_elev = c_base + c_new;
+    s_target_off = o_base + o_new;
+    s_target_c = c_new;
+    s_target_o = o_new;
+    s_target_valid = 1;
+    if (s_target_elev != elev) cpu->write_word(CAM_ELEV, (uint32_t)s_target_elev);
+    if (s_target_off != off) cpu->write_word(CAM_OFFSET_ELEV, (uint32_t)s_target_off);
+    add_tilt(cpu, CAM_SPRING_ELEV, CAM_SPRING_OFFSET_ELEV, s_spring_applied, s_tilt, 0xFFFu);
+    s_spring_applied = s_tilt;
 }
 
 static int spyro_cam_command(const char* args, char* reply, int cap) {
@@ -237,8 +249,6 @@ static int spyro_cam_command(const char* args, char* reply, int cap) {
 PSX_MOD_CONSTRUCTOR(spyro_register_camera) {
     (void)psx_mod_register_instruction_plugin("spyro.stick-camera", SPYRO_CAM_POLL_HOOK,
                                               SPYRO_CAM_POLL_WORD, cam_poll);
-    (void)psx_mod_register_instruction_plugin("spyro.stick-camera", SPYRO_CAM_PRESET_HOOK,
-                                              SPYRO_CAM_PRESET_WORD, cam_preset);
     (void)psx_mod_register_option_changed_plugin("spyro.stick-camera", cam_option_changed);
     (void)psx_mod_register_command("spyro_cam", spyro_cam_command);
 }
