@@ -24,8 +24,11 @@
  * Addresses are this kit's own.
  *
  * Options (manifest [[option]], set in the app's Camera group): tilt (off:
- * the stick only turns), invert_x, invert_y, deadzone (%), hold_still (no
- * recentring while Spyro stands); changes apply live.
+ * the stick only turns), invert_x, invert_y, deadzone (%); changes apply live.
+ *
+ * A second feature of the package, hold-camera, keeps the camera where it
+ * was put while Spyro stands (L2/R2 or the stick); it runs on the same
+ * instruction and works with the stick camera off too.
  *
  * Per kit (compile definitions):
  *   SPYRO_CAM_POLL_HOOK      first instruction of the shoulder poll after it
@@ -75,7 +78,7 @@
 static volatile int s_invert_x = 0;          /* 1: right turns left */
 static volatile int s_invert_y = 0;          /* 1: up looks down */
 static volatile int s_tilt_on = 1;           /* 0: the stick only turns */
-static volatile int s_hold_still = 1;        /* 1: no recentring while Spyro stands */
+static volatile int s_hold_seen;             /* the hold-camera feature ran since last poll */
 static int s_options_read;
 static volatile int s_deadzone = 32;         /* of 127 (option "deadzone" in %, default 25) */
 static volatile int s_tilt_speed = SPYRO_CAM_TILT_SPEED;  /* per frame at full deflection */
@@ -134,7 +137,6 @@ static void read_options(void) {
     if (psx_mod_option_value("spyro.stick-camera", "stick-camera", "deadzone", v, sizeof v) && v[0])
         s_deadzone = pct_to_deadzone(atoi(v));
     s_tilt_on = option_bool("tilt", 1);
-    s_hold_still = option_bool("hold_still", 1);
     s_invert_x = option_bool("invert_x", 0);
     s_invert_y = option_bool("invert_y", 0);
     s_options_read = 1;
@@ -143,7 +145,6 @@ static void read_options(void) {
 static int cam_option_changed(const char* option_id, const char* value) {
     const int on = value && (strcmp(value, "true") == 0 || strcmp(value, "1") == 0);
     if (strcmp(option_id, "tilt") == 0) s_tilt_on = on;
-    else if (strcmp(option_id, "hold_still") == 0) s_hold_still = on;
     else if (strcmp(option_id, "invert_x") == 0) s_invert_x = on;
     else if (strcmp(option_id, "invert_y") == 0) s_invert_y = on;
     else if (strcmp(option_id, "deadzone") == 0) s_deadzone = pct_to_deadzone(value ? atoi(value) : 25);
@@ -193,19 +194,22 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
     const int stick_active = sx != 0 || sy != 0;
     const int moving = (held & PAD_DPAD) != 0 || stick_axis(sticks[0]) != 0 || stick_axis(sticks[1]) != 0;
     const uint32_t timer_addr = cpu->gpr[28] + SPYRO_CAM_RECENTER_GP;
-    /* Option hold_still: while Spyro stands the timer stays full too, so the
-     * camera keeps where it was put until he moves. */
-    if ((stick_active || (s_hold_still && !moving)) && !flags_refuse)
+    const int holding = s_hold_seen && !moving;
+    s_hold_seen = 0;
+    if (stick_active && !flags_refuse)
         cpu->write_word(timer_addr, SPYRO_CAM_RECENTER_TICKS);
-    /* The game only runs its timer down while its own angles are off behind
-     * Spyro, and looking up into the sky stays inside that window, so the
-     * tilt keeps its own copy of the timer, counted with the game's delta. */
-    if (stick_active || (s_hold_still && !moving))
+    /* The game only runs its timer down while its angles are clearly off
+     * behind Spyro, so small changes stay. Looking up into the sky lowers
+     * the camera only a little and aims the rest (the offset elevation),
+     * which the game's check does not see: that direction alone keeps its
+     * own copy of the timer, counted with the game's delta, and always goes
+     * back. */
+    if (stick_active || holding)
         s_tilt_wait = SPYRO_CAM_RECENTER_TICKS;
     else if (s_tilt_wait > 0)
         s_tilt_wait -= (int)cpu->read_word(SPYRO_CAM_DELTA);
     const int recentring = !stick_active &&
-        (s_tilt_wait <= 0 || cpu->read_word(timer_addr) == 0);
+        (cpu->read_word(timer_addr) == 0 || (s_tilt < 0 && s_tilt_wait <= 0));
 
     /* Tilt: accumulate, release while Spyro moves with the stick at rest or
      * when the game recentres. */
@@ -258,6 +262,19 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
     s_spring_applied = s_tilt;
 }
 
+/* hold-camera: while Spyro stands, the recentre timer stays full, so the
+ * camera keeps where L2/R2 or the stick put it until he moves. */
+static void cam_hold(struct CPUState* cpu, uint32_t address) {
+    (void)address;
+    uint8_t sticks[4] = {128, 128, 128, 128};
+    (void)psx_mod_read_local_pad_sticks(0, sticks);
+    const uint32_t held = cpu->read_word(SPYRO_CAM_PAD_HELD);
+    const int moving = (held & PAD_DPAD) != 0 || stick_axis(sticks[0]) != 0 || stick_axis(sticks[1]) != 0;
+    s_hold_seen = 1;
+    if (!moving && !(cpu->read_word(SPYRO_CAM_CTRL_FLAGS) & CTRL_NO_TURN))
+        cpu->write_word(cpu->gpr[28] + SPYRO_CAM_RECENTER_GP, SPYRO_CAM_RECENTER_TICKS);
+}
+
 static int spyro_cam_command(const char* args, char* reply, int cap) {
     int v;
     if (args && sscanf(args, "invertx %d", &v) == 1) s_invert_x = v != 0;
@@ -280,6 +297,8 @@ static int spyro_cam_command(const char* args, char* reply, int cap) {
 PSX_MOD_CONSTRUCTOR(spyro_register_camera) {
     (void)psx_mod_register_instruction_plugin("spyro.stick-camera", SPYRO_CAM_POLL_HOOK,
                                               SPYRO_CAM_POLL_WORD, cam_poll);
+    (void)psx_mod_register_instruction_plugin("spyro.hold-camera", SPYRO_CAM_POLL_HOOK,
+                                              SPYRO_CAM_POLL_WORD, cam_hold);
     (void)psx_mod_register_option_changed_plugin("spyro.stick-camera", cam_option_changed);
     (void)psx_mod_register_command("spyro_cam", spyro_cam_command);
 }

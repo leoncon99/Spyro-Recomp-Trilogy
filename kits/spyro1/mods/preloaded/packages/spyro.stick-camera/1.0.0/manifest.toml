@@ -19,6 +19,13 @@ description = "The right stick turns the camera around Spyro. L2 and R2 still wo
 group = "Enhancements"
 default_enabled = true
 
+[[feature]]
+id = "hold-camera"
+name = "Don't recentre while standing"
+description = "While Spyro stands, the camera stays where L2/R2 or the stick put it. It turns back behind him once he moves."
+group = "Enhancements"
+default_enabled = true
+
 [[option]]
 feature = "stick-camera"
 id = "tilt"
@@ -48,15 +55,6 @@ default = "false"
 
 [[option]]
 feature = "stick-camera"
-id = "hold_still"
-label = "Keep the camera while standing"
-description = "The camera only turns back behind Spyro once he moves."
-group = "Enhancements"
-type = "boolean"
-default = "true"
-
-[[option]]
-feature = "stick-camera"
 id = "deadzone"
 label = "Dead zone (%)"
 description = "How far the stick has to move before the camera turns."
@@ -70,3 +68,7 @@ default = 25
 [[plugin]]
 feature = "stick-camera"
 id = "spyro.stick-camera"
+
+[[plugin]]
+feature = "hold-camera"
+id = "spyro.hold-camera"
