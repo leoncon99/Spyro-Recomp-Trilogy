@@ -15,9 +15,36 @@ game_id = "*"
 [[feature]]
 id = "stick-camera"
 name = "Right-stick camera"
-description = "The right stick turns the camera around Spyro and tilts it up and down. L2 and R2 still work."
+description = "The right stick turns the camera around Spyro. L2 and R2 still work."
 group = "Enhancements"
 default_enabled = true
+
+[[option]]
+feature = "stick-camera"
+id = "tilt"
+label = "Tilt up and down"
+description = "Up and down on the stick tilt the camera too. Off: the stick only turns left and right."
+group = "Enhancements"
+type = "boolean"
+default = "true"
+
+[[option]]
+feature = "stick-camera"
+id = "invert_x"
+label = "Invert left/right"
+description = "Pushing right turns the camera to the left."
+group = "Enhancements"
+type = "boolean"
+default = "false"
+
+[[option]]
+feature = "stick-camera"
+id = "invert_y"
+label = "Invert up/down"
+description = "Pushing up looks down."
+group = "Enhancements"
+type = "boolean"
+default = "false"
 
 [[plugin]]
 feature = "stick-camera"

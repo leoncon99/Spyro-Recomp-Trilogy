@@ -450,8 +450,13 @@ async function openSheet(id) {
   $("#sheet .iconbtn").focus();
 }
 
+/* Compact rows: name and control on one line. The explanation shows in the
+   hint line at the bottom for the row under the mouse or focus (controller
+   too), and inline under the row after a click on its "?". Sub-settings sit
+   indented under their switch and show only while it is on. */
 function renderSettings(values) {
   const box = $("#sheet-content");
+  const keepScroll = box.scrollTop;
   box.innerHTML = "";
   let group = null;
   /* Settings of one group stay together, groups in order of first appearance
@@ -459,36 +464,55 @@ function renderSettings(values) {
   const schema = S.state.settings_schema;
   const order = [...new Set(schema.map(s => s.group))];
   const sorted = order.flatMap(g => schema.filter(s => s.group === g));
+  const parents = new Set(schema.filter(s => s.parent).map(s => s.parent));
   for (const s of sorted) {
     if (!(s.id in values)) continue;   /* not offered for this game */
+    if (s.parent && !values[s.parent]) continue;   /* its switch is off */
     if (s.group !== group) { group = s.group; box.append(h(`<h3>${esc(tt("grp." + group, {}, group))}</h3>`)); }
     const v = values[s.id];
     const fid = "set-" + s.id;
+    const store = (val) => save(s.id, val, parents.has(s.id));
     let control;
     if (s.kind === "choice") {
       control = h(`<select id="${fid}">${s.choices.map(([val, lab]) =>
         `<option value="${esc(val)}" ${String(val) === String(v) ? "selected" : ""}>${esc(tt(`set.${s.id}.${val}`, {}, lab))}</option>`).join("")}</select>`);
-      control.onchange = () => save(s.id, control.value);
+      control.onchange = () => store(control.value);
     } else if (s.kind === "bool") {
       control = h(`<span class="toggle"><input type="checkbox" id="${fid}" ${v ? "checked" : ""}><span></span></span>`);
-      $("input", control).onchange = (e) => save(s.id, e.target.checked);
+      $("input", control).onchange = (e) => store(e.target.checked);
     } else {
       control = h(`<span class="range"><input type="range" id="${fid}" min="${s.min}" max="${s.max}" step="${s.step}" value="${v}"><output>${v}</output></span>`);
       const inp = $("input", control);
       inp.oninput = () => ($("output", control).textContent = inp.value);
-      inp.onchange = () => save(s.id, Number(inp.value));
+      inp.onchange = () => store(Number(inp.value));
     }
     const help = tt(`set.${s.id}.help`, {}, s.help);
-    const row = h(`<div class="setting"><div class="setting-top"><label for="${fid}">${esc(tt("set." + s.id, {}, s.label))}</label></div>
-                   ${help ? `<p class="help">${esc(help)}</p>` : ""}</div>`);
+    const row = h(`<div class="setting${s.parent ? " sub" : ""}"><div class="setting-top">
+                     <label for="${fid}">${esc(tt("set." + s.id, {}, s.label))}</label>
+                     ${help ? `<button class="help-btn" type="button" tabindex="-1" aria-label="${esc(t("set.help_aria"))}">?</button>` : ""}
+                     <span class="grow"></span></div>
+                   ${help ? `<p class="help" hidden>${esc(help)}</p>` : ""}</div>`);
     $(".setting-top", row).append(control);
+    if (help) {
+      const showHint = () => { $("#set-hint").textContent = help; };
+      row.addEventListener("mouseenter", showHint);
+      row.addEventListener("focusin", showHint);
+      $(".help-btn", row).onclick = () => { const p = $(".help", row); p.hidden = !p.hidden; };
+    }
     box.append(row);
   }
+  $("#set-hint").textContent = t("set.hint_idle");
+  box.scrollTop = keepScroll;
 }
 
-async function save(id, value) {
+async function save(id, value, rerender) {
   try {
-    await api.set_setting(S.sheetGame, id, value);
+    const values = await api.set_setting(S.sheetGame, id, value);
+    if (rerender) {                       /* its sub-settings appear or go */
+      renderSettings(values);
+      const el = document.getElementById("set-" + id);
+      if (el) el.focus();
+    }
     const g = S.state.games.find((x) => x.id === S.sheetGame);
     toast(t(g.running ? "sheet.saved_running" : "sheet.saved"));
   } catch (e) { toast(e.message); }

@@ -23,6 +23,9 @@
  * github.com/SomeoneIsWorking/psx-spyro, docs/plans/0252-right-stick-camera.md.
  * Addresses are this kit's own.
  *
+ * Options (manifest [[option]], set in the app's Camera group): tilt (off:
+ * the stick only turns), invert_x, invert_y; changes apply live.
+ *
  * Per kit (compile definitions):
  *   SPYRO_CAM_POLL_HOOK      first instruction of the shoulder poll after it
  *                            zeroed the manual yaw (all paths pass it)
@@ -69,6 +72,8 @@
 
 static volatile int s_invert_x = 0;          /* 1: right turns left */
 static volatile int s_invert_y = 0;          /* 1: up looks down */
+static volatile int s_tilt_on = 1;           /* 0: the stick only turns */
+static int s_options_read;
 static volatile int s_deadzone = 28;         /* of 127 */
 static volatile int s_tilt_speed = SPYRO_CAM_TILT_SPEED;  /* per frame at full deflection */
 
@@ -104,6 +109,30 @@ static void add_tilt(struct CPUState* cpu, uint32_t elev, uint32_t off, int from
     if (doff) cpu->write_word(off, (uint32_t)((int)cpu->read_word(off) + doff));
 }
 
+/* The feature's options (manifest [[option]], set in the app). */
+static int option_bool(const char* id, int fallback) {
+    char v[16];
+    if (!psx_mod_option_value("spyro.stick-camera", "stick-camera", id, v, sizeof v) || !v[0])
+        return fallback;
+    return strcmp(v, "true") == 0 || strcmp(v, "1") == 0;
+}
+
+static void read_options(void) {
+    s_tilt_on = option_bool("tilt", 1);
+    s_invert_x = option_bool("invert_x", 0);
+    s_invert_y = option_bool("invert_y", 0);
+    s_options_read = 1;
+}
+
+static int cam_option_changed(const char* option_id, const char* value) {
+    const int on = value && (strcmp(value, "true") == 0 || strcmp(value, "1") == 0);
+    if (strcmp(option_id, "tilt") == 0) s_tilt_on = on;
+    else if (strcmp(option_id, "invert_x") == 0) s_invert_x = on;
+    else if (strcmp(option_id, "invert_y") == 0) s_invert_y = on;
+    else return 0;
+    return 1;
+}
+
 static void cam_preset(struct CPUState* cpu, uint32_t address) {
     (void)cpu; (void)address;
     s_preset_fresh = 1;
@@ -113,13 +142,14 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
     (void)address;
     const int fresh = s_preset_fresh;
     s_preset_fresh = 0;
+    if (!s_options_read) read_options();
 
     uint8_t sticks[4] = {128, 128, 128, 128};
     const int have = psx_mod_read_local_pad_sticks(0, sticks);
     if (s_fake_rx >= 0) { sticks[2] = (uint8_t)s_fake_rx; sticks[3] = (uint8_t)s_fake_ry; }
     else if (!have) return;
     const int sx = stick_axis(sticks[2]);
-    const int sy = stick_axis(sticks[3]);
+    const int sy = s_tilt_on ? stick_axis(sticks[3]) : 0;
     const uint32_t held = cpu->read_word(SPYRO_CAM_PAD_HELD);
     /* The game refuses its own L2/R2 turn while its control flags say so or
      * Spyro is off the screen's middle. Tilting moves Spyro on the screen
@@ -179,6 +209,7 @@ static int spyro_cam_command(const char* args, char* reply, int cap) {
     int v;
     if (args && sscanf(args, "invertx %d", &v) == 1) s_invert_x = v != 0;
     if (args && sscanf(args, "inverty %d", &v) == 1) s_invert_y = v != 0;
+    if (args && sscanf(args, "tilton %d", &v) == 1) s_tilt_on = v != 0;
     if (args && sscanf(args, "deadzone %d", &v) == 1 && v >= 0 && v < 120) s_deadzone = v;
     if (args && sscanf(args, "tilt %i", &v) == 1 && v > 0 && v <= 0x100) s_tilt_speed = v;
     int a, b;
@@ -188,8 +219,8 @@ static int spyro_cam_command(const char* args, char* reply, int cap) {
     }
     uint8_t sticks[4] = {128, 128, 128, 128};
     (void)psx_mod_read_local_pad_sticks(0, sticks);
-    snprintf(reply, (size_t)cap, "invertx=%d inverty=%d deadzone=%d tiltspeed=0x%x tilt=%d rx=%u ry=%u",
-             s_invert_x, s_invert_y, s_deadzone, s_tilt_speed, s_tilt, sticks[2], sticks[3]);
+    snprintf(reply, (size_t)cap, "tilt_on=%d invertx=%d inverty=%d deadzone=%d tiltspeed=0x%x tilt=%d rx=%u ry=%u",
+             s_tilt_on, s_invert_x, s_invert_y, s_deadzone, s_tilt_speed, s_tilt, sticks[2], sticks[3]);
     return 0;
 }
 
@@ -198,5 +229,6 @@ PSX_MOD_CONSTRUCTOR(spyro_register_camera) {
                                               SPYRO_CAM_POLL_WORD, cam_poll);
     (void)psx_mod_register_instruction_plugin("spyro.stick-camera", SPYRO_CAM_PRESET_HOOK,
                                               SPYRO_CAM_PRESET_WORD, cam_preset);
+    (void)psx_mod_register_option_changed_plugin("spyro.stick-camera", cam_option_changed);
     (void)psx_mod_register_command("spyro_cam", spyro_cam_command);
 }
