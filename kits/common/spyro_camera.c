@@ -69,9 +69,12 @@
  * close to straight overhead and turned erratically. Looking up lowers the
  * camera by at most TILT_SPLIT and aims the rest; lowered further it sank
  * towards the ground, the game's check for a clear view to Spyro failed
- * and the game pulled the camera around on its own. */
+ * and the game pulled the camera around on its own. Aiming up moves Spyro
+ * down the screen; once he leaves it the game turns the camera sideways to
+ * find him (it knows nothing of the tilt), so the up tilt also backs off as
+ * long as the game counts him off-centre. */
 #define TILT_UP     0x240
-#define TILT_DOWN  (-0x2C0)
+#define TILT_DOWN  (-0x1C0)
 #define TILT_SPLIT  0x60
 /* Tilt speed per frame at full deflection: as fast as the L2/R2 turn. With
  * the follow spring's usual preset the turn settles at manual yaw x 4 / 256
@@ -219,7 +222,11 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
 
     /* Tilt: accumulate, release while Spyro moves with the stick at rest or
      * when the game recentres. */
-    if (sy != 0 && !flags_refuse && !looking) {
+    const int off_screen = cpu->read_word(CAM_OFF_CENTER) != 0;
+    if (s_tilt < 0 && off_screen && !looking) {
+        s_tilt += 0x10;
+        if (s_tilt > 0) s_tilt = 0;
+    } else if (sy != 0 && !flags_refuse && !looking) {
         s_tilt += (s_invert_y ? sy : -sy) * s_tilt_speed / 127;   /* stick up (raw < 128) looks up */
         if (s_tilt > TILT_UP) s_tilt = TILT_UP;
         if (s_tilt < TILT_DOWN) s_tilt = TILT_DOWN;
