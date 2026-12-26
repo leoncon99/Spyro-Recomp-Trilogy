@@ -92,7 +92,6 @@ const STRINGS = {
     "hint.edition": "PAL / NTSC",
     "hint.back": "Zurück",
 
-    "storage.button": "Speicherort",
     "storage.where": "Speicherort ändern",
     "storage.title": "Speicherort",
     "storage.intro": "Hier liegen die Werkzeuge, die gebauten Spiele, Spielstände, Save States und Einstellungen. Du kannst alles auf ein anderes Laufwerk verschieben, zum Beispiel eine größere SSD.",
@@ -408,7 +407,6 @@ const STRINGS = {
     "hint.edition": "PAL / NTSC",
     "hint.back": "Back",
 
-    "storage.button": "Storage location",
     "storage.where": "Change location",
     "storage.title": "Storage location",
     "storage.intro": "This folder holds the tools, the built games, saves, save states and settings. You can move everything to another drive, for example a bigger SSD.",

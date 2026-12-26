@@ -111,7 +111,7 @@ know it yet.
 
 Data (tools, built games, saves, save states, settings) is stored in
 `%LOCALAPPDATA%\SpyroRecompTrilogy`. To keep it on another drive, click
-**Storage location** at the bottom of the library and choose a folder: the app
+**Change location** on the **Set up** page and choose a folder: the app
 moves everything there and only leaves a small pointer file behind. A
 compiler that is already installed in the shared `%LOCALAPPDATA%\retcomm`
 folder (it can be used by other recomp projects too) stays where it is.

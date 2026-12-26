@@ -641,7 +641,6 @@ const ST = { info: null, moving: false };
 
 function storageButtons() {
   api.storage_info().then((i) => {
-    $("#btn-storage").hidden = !i.selectable;
     $("#btn-storage-setup").hidden = !i.selectable;
   }).catch(() => {});
 }
@@ -781,7 +780,6 @@ function wireStatic() {
   $("#btn-ctl-all").onclick = async () => { await api.controls_to_all(S.sheetGame); toast(t("ctl.all_done")); };
   $("#btn-ctl-reset").onclick = async () => { renderControls(await api.reset_controls(S.sheetGame)); toast(t("ctl.reset_done")); };
   $("#btn-saves").onclick = () => api.open_saves(S.sheetGame);
-  $("#btn-storage").onclick = () => openStorage();
   $("#btn-storage-setup").onclick = () => openStorage();
   $("#storage-close").onclick = () => closeStorage();
   $("#storage-open").onclick = () => api.open_data_dir();
