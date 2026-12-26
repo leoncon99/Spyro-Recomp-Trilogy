@@ -53,6 +53,7 @@
       <span id="app-version"></span>
       <button class="btn btn-text" id="btn-update-check" data-i18n="update.check"></button>
       <label class="chk"><input type="checkbox" id="update-auto"><span data-i18n="update.auto"></span></label>
+      <button class="btn btn-text" id="btn-storage" data-i18n="storage.button" hidden></button>
     </footer>
   </section>
 
@@ -77,7 +78,8 @@
       </div>
       <div class="slots" id="slots"></div>
       <footer class="setup-foot">
-        <p class="small" id="space-note"></p>
+        <p class="small"><span id="space-note"></span>
+          <button class="btn btn-text btn-inline" id="btn-storage-setup" data-i18n="storage.where" hidden></button></p>
         <button class="btn btn-gold btn-lg" id="btn-build" disabled></button>
       </footer>
     </div>
@@ -141,6 +143,30 @@
     </footer>
   </div>
 </aside>
+
+<div class="modal" id="storage-modal" hidden role="dialog" aria-modal="true" aria-labelledby="storage-title">
+  <div class="modal-card modal-wide">
+    <h2 id="storage-title" data-i18n="storage.title"></h2>
+    <p id="storage-intro"></p>
+    <div class="storage-path">
+      <code id="storage-path"></code>
+      <span class="small" id="storage-usage"></span>
+    </div>
+    <div class="storage-move" id="storage-move" hidden>
+      <span class="small" id="storage-stage"></span>
+      <div class="bar"><i id="storage-bar"></i></div>
+    </div>
+    <p class="storage-msg" id="storage-msg" hidden></p>
+    <div class="modal-actions">
+      <button class="btn btn-text" id="storage-open" data-i18n="storage.open"></button>
+      <button class="btn btn-text" id="storage-reset" data-i18n="storage.reset"></button>
+      <button class="btn btn-text" id="storage-forget" data-i18n="storage.forget" hidden></button>
+      <span class="grow"></span>
+      <button class="btn btn-ghost" id="storage-close" data-i18n="storage.close"></button>
+      <button class="btn btn-gold" id="storage-change" data-i18n="storage.change"></button>
+    </div>
+  </div>
+</div>
 
 <div class="modal" id="modal" hidden role="alertdialog" aria-modal="true" aria-labelledby="modal-title">
   <div class="modal-card">

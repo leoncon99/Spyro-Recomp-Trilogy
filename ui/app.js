@@ -87,6 +87,8 @@ async function refresh() {
   S.state = await api.get_state();
   if (S.view === "library") renderLibrary();
   if (S.view === "setup") renderSetup();
+  storageButtons();
+  if (!S.state.storage_ok) openStorage();
 }
 
 /* While a game runs the library rests: no animations, no controller polling and
@@ -112,6 +114,7 @@ async function tick() {
       if (!running && S.wasRunning) finishBuild();
     }
     if (S.view === "library") updateLibraryStatus();
+    if (!$("#storage-modal").hidden) storagePoll();
     if (U.s && (["downloading", "verifying", "applying"].includes(U.s.phase) || U.s.phase === "ready")) {
       U.s = await api.update_state();
       renderUpdate();
@@ -631,6 +634,116 @@ function confirmBox(title, text, yes) {
   });
 }
 
+/* ------------------------------------------------------------------ storage
+ * Where tools, built games and saves live (issue #13). The backend moves
+ * everything; this dialog shows the folder, starts a move and its progress. */
+const ST = { info: null, moving: false };
+
+function storageButtons() {
+  api.storage_info().then((i) => {
+    $("#btn-storage").hidden = !i.selectable;
+    $("#btn-storage-setup").hidden = !i.selectable;
+  }).catch(() => {});
+}
+
+async function openStorage() {
+  $("#storage-modal").hidden = false;
+  await storagePoll(true);
+  $("#storage-close").focus();
+}
+
+function closeStorage() {
+  if (ST.moving) return;                         // stays open until the move is done
+  if (ST.info && !ST.info.ok) return;            // nothing works without the data
+  $("#storage-modal").hidden = true;
+}
+
+function storageMsg(text, bad) {
+  const m = $("#storage-msg");
+  m.hidden = !text;
+  m.textContent = text || "";
+  m.classList.toggle("bad", !!bad);
+}
+
+function storageErr(e) {
+  return tt(e.code, e.args || {}, e.args && e.args.detail ? e.args.detail : e.code);
+}
+
+async function storagePoll(full) {
+  const i = await api.storage_info(!!full);
+  if (i.used_gb === null) i.used_gb = ST.info ? ST.info.used_gb : null;
+  ST.info = i;
+  const mv = i.move || {};
+  const wasMoving = ST.moving;
+  ST.moving = mv.state === "moving";
+  $("#storage-path").textContent = i.path;
+  $("#storage-usage").textContent = !i.ok ? ""
+    : i.used_gb === null || i.used_gb === undefined ? t("storage.free", { free: num(i.free_gb) })
+      : t("storage.usage", { used: num(i.used_gb), free: num(i.free_gb) });
+  $("#storage-intro").textContent = !i.ok ? t("storage.missing")
+    : t(i.custom ? "storage.intro_custom" : "storage.intro");
+  $("#storage-move").hidden = !ST.moving;
+  if (ST.moving) {
+    $("#storage-stage").textContent = tt(mv.stage, {}, "");
+    $("#storage-bar").style.width = Math.round((mv.progress || 0) * 100) + "%";
+  }
+  const lock = ST.moving || !!i.busy;
+  $("#storage-change").disabled = lock || !i.ok;
+  $("#storage-reset").hidden = !i.custom || !i.ok;
+  $("#storage-reset").disabled = lock;
+  $("#storage-open").hidden = !i.ok;
+  $("#storage-forget").hidden = i.ok;
+  $("#storage-close").hidden = !i.ok;
+  $("#storage-change").textContent = t(i.ok ? "storage.change" : "storage.retry");
+  if (!i.ok) $("#storage-change").disabled = false;
+  if (wasMoving && !ST.moving) {
+    if (mv.state === "done") {
+      storageMsg(mv.leftover ? t("storage.done_leftover", { path: mv.leftover }) : t("storage.done"), false);
+      refresh();
+      api.storage_info(true).then((x) => {
+        ST.info = x;
+        $("#storage-usage").textContent = t("storage.usage", { used: num(x.used_gb), free: num(x.free_gb) });
+      });
+    } else if (mv.state === "error") storageMsg(storageErr(mv.error), true);
+  } else if (!ST.moving && i.busy && i.ok && full) {
+    storageMsg(t("storage.busy_" + i.busy), false);
+  } else if (full) storageMsg("");
+  if (ST.moving) setTimeout(() => storagePoll(), 300);
+}
+
+async function storageStart(target, need, free, same) {
+  const text = same ? t("storage.confirm_same", { path: target })
+    : t("storage.confirm", { path: target, need: num(need), free: num(free) });
+  if (!(await confirmBox(t("storage.confirm_q"), text, t("storage.move")))) return;
+  const r = await api.storage_move(target);
+  if (r && r.error) return storageMsg(storageErr(r.error), true);
+  storageMsg("");
+  ST.moving = true;
+  await storagePoll();
+}
+
+async function storageChange() {
+  if (ST.info && !ST.info.ok) { await refresh(); return storagePoll(true); }
+  const c = await api.storage_pick();
+  if (!c || c.cancel) return;
+  if (c.error) return storageMsg(storageErr(c.error), true);
+  await storageStart(c.target, c.need_gb, c.free_gb, c.same_drive);
+}
+
+async function storageReset() {
+  const c = await api.storage_check(ST.info.default, true);
+  if (c.error) return storageMsg(storageErr(c.error), true);
+  await storageStart(c.target, c.need_gb, c.free_gb, c.same_drive);
+}
+
+async function storageForget() {
+  if (!(await confirmBox(t("storage.forget_q"), t("storage.forget_text", { path: ST.info.path }),
+    t("storage.forget")))) return;
+  await api.storage_forget();
+  $("#storage-modal").hidden = true;
+  await refresh();
+}
+
 let toastTimer;
 function toast(msg) {
   const t = $("#toast");
@@ -668,6 +781,13 @@ function wireStatic() {
   $("#btn-ctl-all").onclick = async () => { await api.controls_to_all(S.sheetGame); toast(t("ctl.all_done")); };
   $("#btn-ctl-reset").onclick = async () => { renderControls(await api.reset_controls(S.sheetGame)); toast(t("ctl.reset_done")); };
   $("#btn-saves").onclick = () => api.open_saves(S.sheetGame);
+  $("#btn-storage").onclick = () => openStorage();
+  $("#btn-storage-setup").onclick = () => openStorage();
+  $("#storage-close").onclick = () => closeStorage();
+  $("#storage-open").onclick = () => api.open_data_dir();
+  $("#storage-change").onclick = guard(storageChange);
+  $("#storage-reset").onclick = guard(storageReset);
+  $("#storage-forget").onclick = guard(storageForget);
   $("#btn-all").onclick = async () => { await api.apply_to_all(S.sheetGame); toast(t("sheet.applied_all")); };
   $("#btn-reset").onclick = async () => { renderSettings(await api.reset_settings(S.sheetGame)); toast(t("sheet.reset_done")); };
   $("#btn-rebuild").onclick = () => { closeSheet(); show("setup"); toast(t("sheet.rebuild_hint")); };
@@ -680,6 +800,7 @@ function wireStatic() {
 
   document.addEventListener("keydown", (e) => {
     if (!$("#modal").hidden) { if (e.key === "Escape") $("#modal-no").click(); return; }
+    if (!$("#storage-modal").hidden) { if (e.key === "Escape") closeStorage(); return; }
     if (!$("#sheet").hidden) { if (e.key === "Escape" && !listening) closeSheet(); return; }
     if (S.view !== "library" || e.target.matches("input, select")) return;
     const n = $$(".world").length;
@@ -782,7 +903,8 @@ function pollGamepad() {
       const anyPressed = pad.buttons.some((b) => b && b.pressed) || pad.axes.some((a) => Math.abs(a) > 0.5);
       if (anyPressed && document.hasFocus()) setInput("pad");
       if (document.hasFocus()) {
-        if (!$("#sheet").hidden) { if (edge("b") && !listening) closeSheet(); }
+        if (!$("#modal").hidden || !$("#storage-modal").hidden) { /* dialogs: mouse and keyboard */ }
+        else if (!$("#sheet").hidden) { if (edge("b") && !listening) closeSheet(); }
         else if (S.view === "library") {
           const n = $$(".world").length;
           if (n && edge("right")) setActive((S.active + 1) % n);

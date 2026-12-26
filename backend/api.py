@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-from . import builder, controls, discs, settings, tools, updater, playtime
+from . import builder, controls, discs, settings, storage, tools, updater, playtime
 from .catalog import EDITIONS as GAMES, EDITIONS_BY_ID as GAMES_BY_ID, GAME_IDS, KIT_STAMP
 
 VERSION = "0.11.0"
@@ -22,6 +22,7 @@ class Api:
         self._lock = threading.Lock()
         self._restarting: set[str] = set()
         self._updater = updater.Updater(VERSION)
+        self._mover = storage.Mover()
 
     # ------------------------------------------------------------- state
     def get_state(self, light: bool = False) -> dict[str, Any]:
@@ -51,7 +52,8 @@ class Api:
             "edition_pref": self.get_prefs().get("edition") or {},
             "build": self._runner.snapshot(),
             "data_dir": str(tools.data_dir()),
-            "free_gb": round(tools.disk_free_gb(tools.data_dir()), 1),
+            "storage_ok": tools.storage_ok(),
+            "free_gb": round(tools.disk_free_gb(tools.data_dir()), 1) if tools.storage_ok() else 0.0,
             "platform": "windows" if tools.IS_WINDOWS else "linux",
         }
         if not light:
@@ -121,7 +123,7 @@ class Api:
     # ------------------------------------------------------------- build
     def start_build(self, selections: dict[str, str]) -> bool:
         sel = {k: v for k, v in selections.items() if k in GAMES_BY_ID and v}
-        if not sel:
+        if not sel or self._mover.busy or not tools.storage_ok():
             return False
         return self._runner.start(sel)
 
@@ -139,6 +141,8 @@ class Api:
     # ------------------------------------------------------------ games
     def launch(self, game_id: str) -> dict:
         g = GAMES_BY_ID[game_id]
+        if self._mover.busy:
+            return {"ok": False, "code": "launch.moving"}
         exe = builder.product_exe(g)
         if not exe.exists():
             return {"ok": False, "code": "launch.not_installed"}
@@ -211,7 +215,70 @@ class Api:
         tools.open_folder(d)
 
     def open_data_dir(self) -> None:
-        tools.open_folder(tools.data_dir())
+        if tools.storage_ok():
+            tools.open_folder(tools.data_dir())
+
+    # ----------------------------------------------------------- storage
+    def storage_info(self, measure: bool = False) -> dict[str, Any]:
+        """Where the data lives, whether it can move now and (measure=True,
+        walks every file) how much space it takes."""
+        ok = tools.storage_ok()
+        d = tools.data_dir()
+        return {
+            "path": str(d),
+            "default": str(tools.default_data_dir()),
+            "custom": tools.custom_location() is not None and tools.location_selectable(),
+            "selectable": tools.location_selectable(),
+            "ok": ok,
+            "used_gb": round(storage.used_bytes(d) / 1e9, 2) if ok and measure else None,
+            "free_gb": round(tools.disk_free_gb(d), 1) if ok else 0.0,
+            "busy": self._storage_busy(),
+            "move": self._mover.snapshot(),
+        }
+
+    def storage_pick(self) -> dict[str, Any]:
+        """Folder dialog; returns what moving there would mean (or why not)."""
+        folder = self._folder_dialog()
+        if not folder:
+            return {"cancel": True}
+        return self.storage_check(folder)
+
+    def storage_check(self, folder: str, is_target: bool = False) -> dict[str, Any]:
+        target = Path(folder) if is_target else storage.target_for(folder)
+        try:
+            return storage.check(target)
+        except storage.StorageError as exc:
+            return {"error": {"code": exc.code, "args": exc.params}, "target": str(target)}
+
+    def storage_move(self, target: str) -> dict[str, Any]:
+        if not tools.location_selectable():
+            return {"error": {"code": "storage.err_unsupported", "args": {}}}
+        busy = self._storage_busy()
+        if busy:
+            return {"error": {"code": "storage.err_busy_" + busy, "args": {}}}
+        self._mover.start(Path(target))
+        return self.storage_info()
+
+    def storage_reset(self) -> dict[str, Any]:
+        """Move everything back to the standard folder."""
+        return self.storage_move(str(tools.default_data_dir()))
+
+    def storage_forget(self) -> dict[str, Any]:
+        """The chosen folder is gone for good (drive lost): start over in the
+        standard folder. Nothing is deleted."""
+        tools.set_custom_location(None)
+        return self.storage_info()
+
+    def _storage_busy(self) -> str:
+        if self._runner.running:
+            return "build"
+        if any(self._is_running(g.id) for g in GAMES):
+            return "game"
+        if self._updater.snapshot().get("phase") in ("downloading", "verifying"):
+            return "update"
+        if self._mover.busy:
+            return "move"
+        return ""
 
     def uninstall(self, game_id: str) -> bool:
         g = GAMES_BY_ID[game_id]

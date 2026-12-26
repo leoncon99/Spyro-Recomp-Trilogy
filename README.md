@@ -109,7 +109,12 @@ If Windows shows **"Windows protected your PC"** (SmartScreen), click
 **More info** → **Run anyway**. The app is not code-signed, so Windows doesn't
 know it yet.
 
-Data is stored in `%LOCALAPPDATA%\SpyroRecompTrilogy`.
+Data (tools, built games, saves, save states, settings) is stored in
+`%LOCALAPPDATA%\SpyroRecompTrilogy`. To keep it on another drive, click
+**Storage location** at the bottom of the library and choose a folder: the app
+moves everything there and only leaves a small pointer file behind. A
+compiler that is already installed in the shared `%LOCALAPPDATA%\retcomm`
+folder (it can be used by other recomp projects too) stays where it is.
 
 ## Linux
 
@@ -135,6 +140,8 @@ The Linux version is a Flatpak and works the same as the Windows version.
   button of the Windows version is hidden on Linux.
 - **Data** is stored in
   `~/.var/app/io.github.leoncon99.SpyroRecompTrilogy/data/SpyroRecompTrilogy`.
+  The Flatpak can't write outside its own folder, so the storage location
+  can't be changed there.
 - **Steam Deck:** not tested yet.
 
 ## Keys in the game

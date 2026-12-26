@@ -27,16 +27,84 @@ IS_FLATPAK = bool(os.environ.get("FLATPAK_ID"))
 Progress = Callable[[float, str], None]
 
 
-def data_dir() -> Path:
-    override = os.environ.get("SPYRO_TRILOGY_HOME")
-    if override:
-        base = Path(override)
-    elif IS_WINDOWS:
+LOCATION_FILE = "location.json"   # in the default data folder: where the data really is
+
+
+def default_data_dir() -> Path:
+    """The standard data folder. When the player moved the data elsewhere it
+    only holds LOCATION_FILE, which points there."""
+    if IS_WINDOWS:
         base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "SpyroRecompTrilogy"
     else:
         base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "SpyroRecompTrilogy"
     base.mkdir(parents=True, exist_ok=True)
     return base
+
+
+_location_cache: Optional[tuple[float, Optional[Path]]] = None
+
+
+def custom_location() -> Optional[Path]:
+    """The folder the player chose for the data, or None for the standard one."""
+    global _location_cache
+    f = default_data_dir() / LOCATION_FILE
+    try:
+        mtime = f.stat().st_mtime
+    except OSError:
+        _location_cache = (0.0, None)
+        return None
+    if _location_cache and _location_cache[0] == mtime:
+        return _location_cache[1]
+    path: Optional[Path] = None
+    try:
+        import json
+        raw = json.loads(f.read_text(encoding="utf-8")).get("path")
+        if raw:
+            path = Path(raw)
+    except (OSError, ValueError, AttributeError):
+        path = None
+    _location_cache = (mtime, path)
+    return path
+
+
+def set_custom_location(path: Optional[Path]) -> None:
+    """Point the app at `path` (None: back to the standard folder)."""
+    global _location_cache
+    f = default_data_dir() / LOCATION_FILE
+    if path is None:
+        f.unlink(missing_ok=True)
+    else:
+        import json
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"path": str(path)}, indent=2), encoding="utf-8")
+        tmp.replace(f)
+    _location_cache = None
+
+
+def location_selectable() -> bool:
+    """The Flatpak may only write inside its own folder; SPYRO_TRILOGY_HOME
+    (development) fixes the folder."""
+    return not IS_FLATPAK and not os.environ.get("SPYRO_TRILOGY_HOME")
+
+
+def data_dir() -> Path:
+    override = os.environ.get("SPYRO_TRILOGY_HOME")
+    if override:
+        base = Path(override)
+        base.mkdir(parents=True, exist_ok=True)
+        return base
+    custom = custom_location() if location_selectable() else None
+    if custom is None:
+        return default_data_dir()
+    try:
+        custom.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass        # drive not there (unplugged USB disk): storage_ok() tells the UI
+    return custom
+
+
+def storage_ok() -> bool:
+    return data_dir().is_dir()
 
 
 def app_dir() -> Path:

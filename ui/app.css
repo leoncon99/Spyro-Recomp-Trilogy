@@ -457,3 +457,16 @@ body.is-playing .world .scene * { animation-play-state: paused; }   /* a game ru
 .notes ul { margin: 4px 0; padding-left: 20px; }
 .notes p { margin: 6px 0; color: var(--text); }
 .notes code { background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+
+/* storage location */
+.btn-inline { padding: 0 4px; font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.storage-path { display: flex; flex-direction: column; gap: 6px; margin: 0 0 18px; padding: 12px 14px;
+  border-radius: 12px; background: rgba(255,255,255,.06); }
+.storage-path code { font: 14px/1.4 ui-monospace, Consolas, monospace; color: var(--text); word-break: break-all; }
+.storage-move { display: grid; gap: 8px; margin: 0 0 18px; }
+.storage-move .bar i { background: var(--gold); transition: width .3s; }
+.storage-msg { color: var(--text) !important; }
+.storage-msg.bad { color: #ff9d8a !important; }
+.modal-actions .grow { flex: 1; }
+#storage-modal .modal-actions { flex-wrap: wrap; align-items: center; }
+#storage-modal .modal-actions .btn { white-space: nowrap; }

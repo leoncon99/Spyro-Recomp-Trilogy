@@ -45,6 +45,9 @@ class JobState:
         return d
 
 
+_toolchain_cache_set = ""   # RETCOMM_TOOLCHAIN_CACHE value this app put into its environment
+
+
 def game_root(game: Game) -> Path:
     return tools.data_dir() / "games" / game.id
 
@@ -246,6 +249,16 @@ class BuildRunner:
         it - never "whatever is latest" from the toolchain repo."""
         work = tools.data_dir() / "tools"
         work.mkdir(parents=True, exist_ok=True)
+        # With a chosen storage folder a newly downloaded compiler goes there too.
+        # One that is already installed in the shared cache (%LOCALAPPDATA%\retcomm,
+        # possibly used by other recomp projects) is still found and kept.
+        global _toolchain_cache_set
+        if tools.custom_location() is not None and tools.location_selectable():
+            _toolchain_cache_set = str(tools.data_dir() / "toolchains")
+            os.environ["RETCOMM_TOOLCHAIN_CACHE"] = _toolchain_cache_set
+        elif _toolchain_cache_set and os.environ.get("RETCOMM_TOOLCHAIN_CACHE") == _toolchain_cache_set:
+            os.environ.pop("RETCOMM_TOOLCHAIN_CACHE", None)   # moved back to the standard folder
+            _toolchain_cache_set = ""
         base = [str(tools.python_exe()), str(fw / "psxrecomp" / "psxrecomp_cli.py"), "ensure-toolchain",
                 "--project-root", str(work), "--json-progress"]
         bin_dir, out = self._run_toolchain(base + ["--no-download"], work)

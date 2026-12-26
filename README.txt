@@ -90,6 +90,8 @@ Locations
   (Linux Flatpak:      ~/.var/app/io.github.leoncon99.SpyroRecompTrilogy/data/SpyroRecompTrilogy)
   Saves:               ...\games\<game>\saves  (memory cards and save states)
   Build log:           ...\games\<game>\build.log
+  Another drive:       Library -> "Storage location" moves everything to a folder
+                       you choose (Windows; the Flatpak keeps its own folder).
 
 Technology
 ----------
