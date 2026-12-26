@@ -91,7 +91,7 @@ SCHEMA += [
     # Its sub-settings are options of the same mod feature ("@modopt", stored
     # in the feature's values in mods/state.toml) and show under it while on.
     {"id": "stick_camera", "section": "@mod", "mod": ("spyro.stick-camera", "stick-camera"),
-     "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": True,
+     "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
      "label": "Right-stick camera", "group": "camera",
      "help": "The right stick turns the camera around Spyro. L2 and R2 still work."},
     {"id": "stick_camera_tilt", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
@@ -109,7 +109,7 @@ SCHEMA += [
      "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
      "label": "Invert up/down", "group": "camera", "help": "Pushing up looks down."},
     {"id": "camera_hold", "section": "@mod", "mod": ("spyro.stick-camera", "hold-camera"),
-     "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": True,
+     "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
      "label": "Don't recentre while standing", "group": "camera",
      "help": "While Spyro stands, the camera stays where L2/R2 or the stick put it. It only turns back behind him once he moves."},
     {"id": "stick_camera_deadzone", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),

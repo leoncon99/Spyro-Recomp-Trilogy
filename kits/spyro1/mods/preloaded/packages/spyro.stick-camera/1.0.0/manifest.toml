@@ -17,14 +17,14 @@ id = "stick-camera"
 name = "Right-stick camera"
 description = "The right stick turns the camera around Spyro. L2 and R2 still work."
 group = "Enhancements"
-default_enabled = true
+default_enabled = false
 
 [[feature]]
 id = "hold-camera"
 name = "Don't recentre while standing"
 description = "While Spyro stands, the camera stays where L2/R2 or the stick put it. It turns back behind him once he moves."
 group = "Enhancements"
-default_enabled = true
+default_enabled = false
 
 [[option]]
 feature = "stick-camera"

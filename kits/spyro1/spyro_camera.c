@@ -220,8 +220,14 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
         s_rest_frames = 0;
     } else if (s_tilt != 0) {
         if (recentring || (moving && ++s_rest_frames > 12)) {
-            const int step = 0x20;
+            /* Slows down towards the end like the game's own turn back. */
+            int step = (s_tilt < 0 ? -s_tilt : s_tilt) / 8;
+            if (step < 6) step = 6;
             s_tilt = s_tilt > step ? s_tilt - step : (s_tilt < -step ? s_tilt + step : 0);
+            /* A standing camera holds its angles; keep it awake so it lands
+             * exactly where the tilt ends instead of stopping short. */
+            if (!(held & (PAD_L2 | PAD_R2)) && sx == 0)
+                cpu->write_word(cpu->gpr[28] + SPYRO_CAM_YAW_GP, 1u);
         }
     }
 
