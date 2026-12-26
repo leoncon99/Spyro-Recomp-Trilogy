@@ -11,12 +11,13 @@
  * the game has for its L2/R2 turn applies: no turning in cutscenes, flybys,
  * the portal flight, while Spyro is off screen or the game refuses it.
  *
- * Tilting: each camera state loads its target angles from a preset; right
- * after that (and before the camera springs toward them) the stick's
- * accumulated tilt is added to the target elevation, split above 0x140 the
- * way the game's own look mode (Triangle) does, within the same limits. The
- * tilt stays where it was left until Spyro moves with the stick at rest for
- * a moment; then it eases back to the game's own angle.
+ * Tilting: each camera state loads its target angles from a preset; before
+ * the camera springs toward them the stick's accumulated tilt is added to
+ * the target elevation, split above 0x140 the way the game's own look mode
+ * (Triangle) does, within the same limits, and this frame's change also to
+ * the current angles, so the view answers at once. The tilt stays where it
+ * was left until Spyro moves with the stick at rest for a moment; then it
+ * eases back to the game's own angle.
  *
  * Idea and the Spyro 1 behaviour after psx-spyro (MIT, Baris Hamil):
  * github.com/SomeoneIsWorking/psx-spyro, docs/plans/0252-right-stick-camera.md.
@@ -45,6 +46,8 @@
 #define CAM_ELEV         (SPYRO_CAM_BASE + 0x64u)   /* target (last simulation) elevation */
 #define CAM_OFFSET_ELEV  (SPYRO_CAM_BASE + 0x70u)   /* target offset elevation */
 #define CAM_LOOK_PITCH   (SPYRO_CAM_BASE + 0xE0u)   /* look mode's own tilt */
+#define CAM_SPRING_ELEV  (SPYRO_CAM_BASE + 0x7Cu)   /* the elevation the spring steps from (m_Sphere) */
+#define CAM_SPRING_OFFSET_ELEV (SPYRO_CAM_BASE + 0x88u) /* its offset elevation */
 
 #define PAD_L2       0x0001u
 #define PAD_R2       0x0002u
@@ -56,14 +59,18 @@
 #define TILT_UP     0x500
 #define TILT_DOWN  (-0x3D0)
 #define TILT_SPLIT  0x140
+#ifndef SPYRO_CAM_TILT_SPEED
+#define SPYRO_CAM_TILT_SPEED 0x60    /* twice the look mode's d-pad step */
+#endif
 
 static volatile int s_invert_x = 0;          /* 1: right turns left */
 static volatile int s_invert_y = 0;          /* 1: up looks down */
 static volatile int s_deadzone = 28;         /* of 127 */
-static volatile int s_tilt_speed = 0x30;     /* per frame at full deflection, the look mode's d-pad step */
+static volatile int s_tilt_speed = SPYRO_CAM_TILT_SPEED;  /* per frame at full deflection */
 
 static volatile int s_fake_rx = -1, s_fake_ry = -1;   /* testing: stick from "spyro_cam stick" */
 static int s_tilt;                           /* accumulated tilt, look-mode units */
+static int s_applied;                        /* tilt already in the camera's angles */
 static int s_preset_fresh;                   /* target angles reloaded this frame */
 static int s_rest_frames;                    /* frames Spyro moved with the stick at rest */
 
@@ -74,6 +81,23 @@ static int stick_axis(uint8_t raw) {
     if (mag <= s_deadzone) return 0;
     const int out = (mag - s_deadzone) * 127 / (127 - s_deadzone);
     return v < 0 ? -(out > 127 ? 127 : out) : (out > 127 ? 127 : out);
+}
+
+/* The look mode's split: up to 0x140 down the elevation itself moves, past
+ * that the offset elevation (the eye drops while the elevation holds). */
+static int tilt_coords(int t) { return t < -TILT_SPLIT ? -TILT_SPLIT : t; }
+static int tilt_offset(int t) { return t < -TILT_SPLIT ? TILT_SPLIT + t : 0; }
+
+/* Move one pair of angles from tilt `from` to tilt `to`; `mask` wraps an
+ * angle word to 12 bits (the spring's), 0 leaves it (the target's). */
+static void add_tilt(struct CPUState* cpu, uint32_t elev, uint32_t off, int from, int to, uint32_t mask) {
+    const int dc = tilt_coords(to) - tilt_coords(from);
+    const int doff = tilt_offset(to) - tilt_offset(from);
+    if (dc) {
+        uint32_t v = (uint32_t)((int)cpu->read_word(elev) + dc);
+        cpu->write_word(elev, mask ? (v & mask) : v);
+    }
+    if (doff) cpu->write_word(off, (uint32_t)((int)cpu->read_word(off) + doff));
 }
 
 static void cam_preset(struct CPUState* cpu, uint32_t address) {
@@ -118,20 +142,22 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
         }
     }
 
-    /* Only on a target the preset loaded this frame (states that skip the
-     * preset keep last frame's target, which already has the tilt), and not
-     * in the look mode, which tilts by itself. */
-    if (s_tilt == 0 || !fresh || looking || refused)
+    /* The tilt goes into the target angles the camera springs toward and,
+     * by this frame's change, into the angles the spring steps from (the way
+     * psx-spyro moves them for the mouse), so the view follows the stick at
+     * once instead of trailing behind the spring.
+     * A state that reloaded its target from the preset this frame gets the
+     * whole tilt; one that kept last frame's target (which already holds the
+     * earlier tilt) only gets the change. Not in the look mode, which tilts
+     * by itself. */
+    if (looking || refused) {
+        s_applied = 0;                    /* the game owns the angles now */
         return;
-    int elev = (int)cpu->read_word(CAM_ELEV);
-    if (s_tilt < -TILT_SPLIT) {
-        elev -= TILT_SPLIT;
-        const int off = (int)cpu->read_word(CAM_OFFSET_ELEV) + TILT_SPLIT + s_tilt;
-        cpu->write_word(CAM_OFFSET_ELEV, (uint32_t)off);
-    } else {
-        elev += s_tilt;
     }
-    cpu->write_word(CAM_ELEV, (uint32_t)elev);
+    const int from_target = fresh ? 0 : s_applied;
+    add_tilt(cpu, CAM_ELEV, CAM_OFFSET_ELEV, from_target, s_tilt, 0);
+    add_tilt(cpu, CAM_SPRING_ELEV, CAM_SPRING_OFFSET_ELEV, s_applied, s_tilt, 0xFFFu);
+    s_applied = s_tilt;
 }
 
 static int spyro_cam_command(const char* args, char* reply, int cap) {
