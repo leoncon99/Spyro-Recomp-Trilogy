@@ -59,8 +59,12 @@
 #define TILT_UP     0x500
 #define TILT_DOWN  (-0x3D0)
 #define TILT_SPLIT  0x140
+/* Tilt speed per frame at full deflection: as fast as the L2/R2 turn. With
+ * the follow spring's usual preset the turn settles at manual yaw x 4 / 256
+ * per tick (0x400 -> 0x10, about 84 degrees a second on both standards, PAL's
+ * 0x4CD making up for its 50 ticks), and a frame is two ticks. */
 #ifndef SPYRO_CAM_TILT_SPEED
-#define SPYRO_CAM_TILT_SPEED 0x48    /* 1.5x the look mode's d-pad step */
+#define SPYRO_CAM_TILT_SPEED (SPYRO_CAM_YAW_MAX / 0x20)
 #endif
 
 static volatile int s_invert_x = 0;          /* 1: right turns left */
