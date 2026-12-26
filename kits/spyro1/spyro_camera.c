@@ -38,8 +38,6 @@
  *   SPYRO_CAM_YAW_MAX        what L2/R2 write there
  *   SPYRO_CAM_RECENTER_GP    the camera's recentre timer, gp-relative offset
  *   SPYRO_CAM_RECENTER_TICKS what a held button keeps it at
- *   SPYRO_CAM_VIEW_GP        the game's "Spyro can be seen" flag, gp-relative
- *   SPYRO_CAM_DELTA          the game's frame delta the timer counts down by
  *   SPYRO_CAM_PAD_HELD       Spyro's held-buttons word (game bit layout)
  *   SPYRO_CAM_CTRL_FLAGS     Spyro's control flags; bit 0x1000 refuses turning
  *   SPYRO_CAM_BASE           g_Camera
@@ -64,21 +62,17 @@
 #define PAD_DPAD     0xF000u
 #define CTRL_NO_TURN 0x1000u
 
-/* Tilt limits, narrower than the look mode's own (Triangle: 0x500 down,
- * 0x3D0 up, camera lowered by up to 0x140). Above Spyro the camera's angle
- * is the preset's 0xA0 plus the tilt; past about 65 degrees (0x2E0) it got
- * close to straight overhead and turned erratically. Looking up lowers the
- * camera by at most TILT_SPLIT and aims the rest; lowered further it sank
- * towards the ground, the game's check for a clear view to Spyro failed
- * and the game pulled the camera around on its own. Aiming up moves Spyro
- * down the screen. The game's view check (SPYRO_CAM_VIEW_GP, cleared when a
- * point just below Spyro cannot be seen) then lets the camera drift and,
- * after half a second, picks another camera angle, turning it sideways (it
- * knows nothing of the tilt). The off-centre count stays 0 in the passive
- * camera, so the up tilt backs off on the view check instead. */
+/* The tilt only raises the camera to look down on Spyro (the look mode,
+ * Triangle, allows 0x500). Above Spyro the camera's angle is the preset's
+ * 0xA0 plus the tilt; past about 65 degrees (0x2E0) it got close to
+ * straight overhead and turned erratically. Looking up was dropped: it
+ * moves Spyro down and off the screen, the game's view check (a point just
+ * below Spyro must be visible) then fails and the game turns the camera
+ * sideways on its own, knowing nothing of the tilt. TILT_DOWN stays for the
+ * split into the offset elevation the look mode uses below the horizon. */
 #define TILT_UP     0x240
-#define TILT_DOWN  (-0x100)
-#define TILT_SPLIT  0x60
+#define TILT_DOWN   0
+#define TILT_SPLIT  0x140
 /* Tilt speed per frame at full deflection: as fast as the L2/R2 turn. With
  * the follow spring's usual preset the turn settles at manual yaw x 4 / 256
  * per tick (0x400 -> 0x10, about 84 degrees a second on both standards, PAL's
@@ -90,7 +84,6 @@
 static volatile int s_invert_x = 0;          /* 1: right turns left */
 static volatile int s_invert_y = 0;          /* 1: up looks down */
 static volatile int s_tilt_on = 1;           /* 0: the stick only turns */
-static volatile int s_hold_seen;             /* the hold-camera feature ran since last poll */
 static int s_options_read;
 static volatile int s_deadzone = 32;         /* of 127 (option "deadzone" in %, default 25) */
 static volatile int s_tilt_speed = SPYRO_CAM_TILT_SPEED;  /* per frame at full deflection */
@@ -101,7 +94,6 @@ static int s_spring_applied;                 /* tilt already in the spring's ang
 static int s_target_valid;                   /* the target words below are ours */
 static int s_target_elev, s_target_off;      /* what this code last wrote into the target */
 static int s_target_c, s_target_o;           /* the tilt parts in them */
-static int s_tilt_wait;                      /* own recentre timer for the tilt */
 static int s_rest_frames;                    /* frames Spyro moved with the stick at rest */
 
 /* -127..127 past the dead zone, scaled back to the full range. */
@@ -206,31 +198,16 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
     const int stick_active = sx != 0 || sy != 0;
     const int moving = (held & PAD_DPAD) != 0 || stick_axis(sticks[0]) != 0 || stick_axis(sticks[1]) != 0;
     const uint32_t timer_addr = cpu->gpr[28] + SPYRO_CAM_RECENTER_GP;
-    const int holding = s_hold_seen && !moving;
-    s_hold_seen = 0;
     if (stick_active && !flags_refuse)
         cpu->write_word(timer_addr, SPYRO_CAM_RECENTER_TICKS);
     /* The game only runs its timer down while its angles are clearly off
-     * behind Spyro, so small changes stay. Looking up into the sky lowers
-     * the camera only a little and aims the rest (the offset elevation),
-     * which the game's check does not see: that direction alone keeps its
-     * own copy of the timer, counted with the game's delta, and always goes
-     * back. */
-    if (stick_active || holding)
-        s_tilt_wait = SPYRO_CAM_RECENTER_TICKS;
-    else if (s_tilt_wait > 0)
-        s_tilt_wait -= (int)cpu->read_word(SPYRO_CAM_DELTA);
-    const int recentring = !stick_active &&
-        (cpu->read_word(timer_addr) == 0 || (s_tilt < 0 && s_tilt_wait <= 0));
+     * behind Spyro (as in the original, small changes stay); the tilt goes
+     * back together with the game's turn back. */
+    const int recentring = !stick_active && cpu->read_word(timer_addr) == 0;
 
     /* Tilt: accumulate, release while Spyro moves with the stick at rest or
      * when the game recentres. */
-    const int off_screen = cpu->read_word(cpu->gpr[28] + SPYRO_CAM_VIEW_GP) == 0 ||
-                           cpu->read_word(CAM_OFF_CENTER) != 0;
-    if (s_tilt < 0 && off_screen && !looking) {
-        s_tilt += 0x30;
-        if (s_tilt > 0) s_tilt = 0;
-    } else if (sy != 0 && !flags_refuse && !looking) {
+    if (sy != 0 && !flags_refuse && !looking) {
         s_tilt += (s_invert_y ? sy : -sy) * s_tilt_speed / 127;   /* stick up (raw < 128) looks up */
         if (s_tilt > TILT_UP) s_tilt = TILT_UP;
         if (s_tilt < TILT_DOWN) s_tilt = TILT_DOWN;
@@ -293,7 +270,6 @@ static void cam_hold(struct CPUState* cpu, uint32_t address) {
     (void)psx_mod_read_local_pad_sticks(0, sticks);
     const uint32_t held = cpu->read_word(SPYRO_CAM_PAD_HELD);
     const int moving = (held & PAD_DPAD) != 0 || stick_axis(sticks[0]) != 0 || stick_axis(sticks[1]) != 0;
-    s_hold_seen = 1;
     if (!moving && !(cpu->read_word(SPYRO_CAM_CTRL_FLAGS) & CTRL_NO_TURN))
         cpu->write_word(cpu->gpr[28] + SPYRO_CAM_RECENTER_GP, SPYRO_CAM_RECENTER_TICKS);
 }

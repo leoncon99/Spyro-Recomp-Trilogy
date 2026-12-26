@@ -97,8 +97,8 @@ SCHEMA += [
     {"id": "stick_camera_tilt", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
      "option": "tilt", "parent": "stick_camera",
      "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": True,
-     "label": "Tilt up and down", "group": "camera",
-     "help": "Up and down on the stick tilt the camera too. The tilt stays until Spyro moves on. "
+     "label": "Tilt to look down", "group": "camera",
+     "help": "Pushing the stick up raises the camera to look down on Spyro. "
              "Off: the stick only turns left and right, the height stays the game's own."},
     {"id": "stick_camera_invert_x", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
      "option": "invert_x", "parent": "stick_camera",
@@ -107,7 +107,7 @@ SCHEMA += [
     {"id": "stick_camera_invert_y", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
      "option": "invert_y", "parent": "stick_camera",
      "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
-     "label": "Invert up/down", "group": "camera", "help": "Pushing up looks down."},
+     "label": "Invert up/down", "group": "camera", "help": "Pulling the stick down tilts the camera instead of pushing it up."},
     {"id": "camera_hold", "section": "@mod", "mod": ("spyro.stick-camera", "hold-camera"),
      "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
      "label": "Don't recentre while standing", "group": "camera",
