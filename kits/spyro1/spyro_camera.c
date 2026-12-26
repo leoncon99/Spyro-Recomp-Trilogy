@@ -62,6 +62,7 @@ static volatile int s_invert_y = 0;          /* 1: up looks down */
 static volatile int s_deadzone = 28;         /* of 127 */
 static volatile int s_tilt_speed = 0x30;     /* per frame at full deflection, the look mode's d-pad step */
 
+static volatile int s_fake_rx = -1, s_fake_ry = -1;   /* testing: stick from "spyro_cam stick" */
 static int s_tilt;                           /* accumulated tilt, look-mode units */
 static int s_preset_fresh;                   /* target angles reloaded this frame */
 static int s_rest_frames;                    /* frames Spyro moved with the stick at rest */
@@ -85,9 +86,10 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
     const int fresh = s_preset_fresh;
     s_preset_fresh = 0;
 
-    uint8_t sticks[4];
-    if (!psx_mod_read_local_pad_sticks(0, sticks))
-        return;
+    uint8_t sticks[4] = {128, 128, 128, 128};
+    const int have = psx_mod_read_local_pad_sticks(0, sticks);
+    if (s_fake_rx >= 0) { sticks[2] = (uint8_t)s_fake_rx; sticks[3] = (uint8_t)s_fake_ry; }
+    else if (!have) return;
     const int sx = stick_axis(sticks[2]);
     const int sy = stick_axis(sticks[3]);
     const uint32_t held = cpu->read_word(SPYRO_CAM_PAD_HELD);
@@ -138,6 +140,11 @@ static int spyro_cam_command(const char* args, char* reply, int cap) {
     if (args && sscanf(args, "inverty %d", &v) == 1) s_invert_y = v != 0;
     if (args && sscanf(args, "deadzone %d", &v) == 1 && v >= 0 && v < 120) s_deadzone = v;
     if (args && sscanf(args, "tilt %i", &v) == 1 && v > 0 && v <= 0x100) s_tilt_speed = v;
+    int a, b;
+    if (args && sscanf(args, "stick %d %d", &a, &b) == 2) {   /* testing; -1 -1 returns to the pad */
+        s_fake_rx = a < 0 ? -1 : (a > 255 ? 255 : a);
+        s_fake_ry = b < 0 ? 128 : (b > 255 ? 255 : b);
+    }
     uint8_t sticks[4] = {128, 128, 128, 128};
     (void)psx_mod_read_local_pad_sticks(0, sticks);
     snprintf(reply, (size_t)cap, "invertx=%d inverty=%d deadzone=%d tiltspeed=0x%x tilt=%d rx=%u ry=%u",
