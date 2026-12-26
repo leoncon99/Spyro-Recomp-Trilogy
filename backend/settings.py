@@ -87,6 +87,12 @@ SCHEMA += [
      "label": "Greater draw distance", "group": "graphics",
      "help": "Objects such as gems and enemies, and in Spyro 1 also the textured, detailed scenery, "
              "reach further into the distance. Off keeps the original distances."},
+    # Right-stick camera (kits/common/spyro_camera.c): on where the kit ships it.
+    {"id": "stick_camera", "section": "@mod", "mod": ("spyro.stick-camera", "stick-camera"),
+     "games": ("spyro1",), "kind": "bool", "default": True,
+     "label": "Right-stick camera", "group": "assist",
+     "help": "The right stick turns the camera around Spyro and tilts it up and down. "
+             "L2 and R2 still work. The camera stays where you leave it until Spyro moves on."},
 ]
 # Replays: PSXRecomp records every session as a .psxrpl file and says so on
 # start. The app can not play them, so they are off unless switched on.
@@ -108,7 +114,7 @@ _ORDER = ["fullscreen", "vsync", "show_fps",
           "antialiasing_mode", "dithering", "pgxp",
           "crt_filter", "scanlines",
           "volume",
-          "rewind", "record_replays"]
+          "stick_camera", "rewind", "record_replays"]
 SCHEMA.sort(key=lambda s: _ORDER.index(s["id"]))
 SCHEMA_BY_ID = {s["id"]: s for s in SCHEMA}
 

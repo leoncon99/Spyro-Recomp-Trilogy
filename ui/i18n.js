@@ -292,6 +292,8 @@ const STRINGS = {
     "set.widescreen.help": "Zeigt links und rechts mehr von der Welt. Nur Titelbildschirm, Buch-Seiten und Zwischensequenzen bleiben 4:3. In 16:9 sind die schwarzen NTSC-Ränder ausgeblendet. Aus lässt das originale 4:3-Bild.",
     "set.draw_distance": "Größere Sichtweite",
     "set.draw_distance.help": "Objekte wie Edelsteine und Gegner, in Spyro 1 auch die texturierte, detaillierte Landschaft, reichen weiter in die Ferne. Aus lässt die originalen Entfernungen.",
+    "set.stick_camera": "Kamera mit rechtem Stick",
+    "set.stick_camera.help": "Der rechte Stick dreht die Kamera um Spyro und neigt sie nach oben und unten. L2 und R2 funktionieren weiter. Die Kamera bleibt, wo du sie hinstellst, bis Spyro weiterläuft.",
     "set.crop_borders": "Schwarze Ränder ausblenden",
     "set.crop_borders.help": "Die NTSC-Versionen lassen oben und unten schmale schwarze Balken (auf alten Fernsehern unsichtbar). Das blendet sie aus und streckt das Bild leicht in die Höhe, wie ein Röhrenfernseher.",
     "set.dithering": "Dithering",

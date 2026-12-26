@@ -1,0 +1,154 @@
+/* Spyro Recomp Trilogy - right-stick camera (Spyro 1).
+ *
+ * A runtime mod feature (mods/preloaded/packages/spyro.stick-camera). The
+ * right stick turns the camera around Spyro and tilts it up and down, the way
+ * the remakes do. The game itself is left to move the camera:
+ *
+ * Turning: every frame the camera state update asks the shoulder buttons for
+ * a turn speed (L2/R2 write +-0x400, PAL +-0x4CD, into the manual yaw word,
+ * which the camera's own spring follows). With no shoulder held, the stick's
+ * x writes the same word, full deflection matching a shoulder, so every rule
+ * the game has for its L2/R2 turn applies: no turning in cutscenes, flybys,
+ * the portal flight, while Spyro is off screen or the game refuses it.
+ *
+ * Tilting: each camera state loads its target angles from a preset; right
+ * after that (and before the camera springs toward them) the stick's
+ * accumulated tilt is added to the target elevation, split above 0x140 the
+ * way the game's own look mode (Triangle) does, within the same limits. The
+ * tilt stays where it was left until Spyro moves with the stick at rest for
+ * a moment; then it eases back to the game's own angle.
+ *
+ * Idea and the Spyro 1 behaviour after psx-spyro (MIT, Baris Hamil):
+ * github.com/SomeoneIsWorking/psx-spyro, docs/plans/0252-right-stick-camera.md.
+ * Addresses are this kit's own.
+ *
+ * Per kit (compile definitions):
+ *   SPYRO_CAM_POLL_HOOK      first instruction of the shoulder poll after it
+ *                            zeroed the manual yaw (all paths pass it)
+ *   SPYRO_CAM_POLL_WORD      its instruction word
+ *   SPYRO_CAM_YAW_GP         the manual yaw word, gp-relative offset
+ *   SPYRO_CAM_YAW_MAX        what L2/R2 write there
+ *   SPYRO_CAM_PRESET_HOOK    first instruction of ApplySphericalPreset
+ *   SPYRO_CAM_PRESET_WORD    its word
+ *   SPYRO_CAM_PAD_HELD       Spyro's held-buttons word (game bit layout)
+ *   SPYRO_CAM_CTRL_FLAGS     Spyro's control flags; bit 0x1000 refuses turning
+ *   SPYRO_CAM_BASE           g_Camera
+ */
+#include "mod_plugins.h"
+#include "cpu_state.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CAM_OFF_CENTER   (SPYRO_CAM_BASE + 0xC8u)   /* Spyro off screen: no turning */
+#define CAM_ELEV         (SPYRO_CAM_BASE + 0x64u)   /* target (last simulation) elevation */
+#define CAM_OFFSET_ELEV  (SPYRO_CAM_BASE + 0x70u)   /* target offset elevation */
+#define CAM_LOOK_PITCH   (SPYRO_CAM_BASE + 0xE0u)   /* look mode's own tilt */
+
+#define PAD_L2       0x0001u
+#define PAD_R2       0x0002u
+#define PAD_TRIANGLE 0x0010u
+#define PAD_DPAD     0xF000u
+#define CTRL_NO_TURN 0x1000u
+
+/* The look mode's limits (the game's own, Triangle held). */
+#define TILT_UP     0x500
+#define TILT_DOWN  (-0x3D0)
+#define TILT_SPLIT  0x140
+
+static volatile int s_invert_x = 0;          /* 1: right turns left */
+static volatile int s_invert_y = 0;          /* 1: up looks down */
+static volatile int s_deadzone = 28;         /* of 127 */
+static volatile int s_tilt_speed = 0x30;     /* per frame at full deflection, the look mode's d-pad step */
+
+static int s_tilt;                           /* accumulated tilt, look-mode units */
+static int s_preset_fresh;                   /* target angles reloaded this frame */
+static int s_rest_frames;                    /* frames Spyro moved with the stick at rest */
+
+/* -127..127 past the dead zone, scaled back to the full range. */
+static int stick_axis(uint8_t raw) {
+    int v = (int)raw - 128;
+    const int mag = abs(v);
+    if (mag <= s_deadzone) return 0;
+    const int out = (mag - s_deadzone) * 127 / (127 - s_deadzone);
+    return v < 0 ? -(out > 127 ? 127 : out) : (out > 127 ? 127 : out);
+}
+
+static void cam_preset(struct CPUState* cpu, uint32_t address) {
+    (void)cpu; (void)address;
+    s_preset_fresh = 1;
+}
+
+static void cam_poll(struct CPUState* cpu, uint32_t address) {
+    (void)address;
+    const int fresh = s_preset_fresh;
+    s_preset_fresh = 0;
+
+    uint8_t sticks[4];
+    if (!psx_mod_read_local_pad_sticks(0, sticks))
+        return;
+    const int sx = stick_axis(sticks[2]);
+    const int sy = stick_axis(sticks[3]);
+    const uint32_t held = cpu->read_word(SPYRO_CAM_PAD_HELD);
+    const int refused = (cpu->read_word(SPYRO_CAM_CTRL_FLAGS) & CTRL_NO_TURN) != 0
+                        || cpu->read_word(CAM_OFF_CENTER) != 0;
+    const int looking = (held & PAD_TRIANGLE) != 0 || cpu->read_word(CAM_LOOK_PITCH) != 0;
+
+    /* Turn: the game zeroed the word just before this instruction and writes
+     * it again only for a held shoulder. */
+    if (sx != 0 && !refused && !(held & (PAD_L2 | PAD_R2))) {
+        const int yaw = (s_invert_x ? -sx : sx) * SPYRO_CAM_YAW_MAX / 127;
+        cpu->write_word(cpu->gpr[28] + SPYRO_CAM_YAW_GP, (uint32_t)yaw);
+    }
+
+    /* Tilt: accumulate, release while Spyro moves with the stick at rest. */
+    if (sy != 0 && !refused && !looking) {
+        s_tilt += (s_invert_y ? sy : -sy) * s_tilt_speed / 127;   /* stick up (raw < 128) looks up */
+        if (s_tilt > TILT_UP) s_tilt = TILT_UP;
+        if (s_tilt < TILT_DOWN) s_tilt = TILT_DOWN;
+        s_rest_frames = 0;
+    } else if (s_tilt != 0) {
+        const int moving = (held & PAD_DPAD) != 0 || stick_axis(sticks[0]) != 0 || stick_axis(sticks[1]) != 0;
+        if (moving && ++s_rest_frames > 12) {
+            const int step = 0x20;
+            s_tilt = s_tilt > step ? s_tilt - step : (s_tilt < -step ? s_tilt + step : 0);
+        }
+    }
+
+    /* Only on a target the preset loaded this frame (states that skip the
+     * preset keep last frame's target, which already has the tilt), and not
+     * in the look mode, which tilts by itself. */
+    if (s_tilt == 0 || !fresh || looking || refused)
+        return;
+    int elev = (int)cpu->read_word(CAM_ELEV);
+    if (s_tilt < -TILT_SPLIT) {
+        elev -= TILT_SPLIT;
+        const int off = (int)cpu->read_word(CAM_OFFSET_ELEV) + TILT_SPLIT + s_tilt;
+        cpu->write_word(CAM_OFFSET_ELEV, (uint32_t)off);
+    } else {
+        elev += s_tilt;
+    }
+    cpu->write_word(CAM_ELEV, (uint32_t)elev);
+}
+
+static int spyro_cam_command(const char* args, char* reply, int cap) {
+    int v;
+    if (args && sscanf(args, "invertx %d", &v) == 1) s_invert_x = v != 0;
+    if (args && sscanf(args, "inverty %d", &v) == 1) s_invert_y = v != 0;
+    if (args && sscanf(args, "deadzone %d", &v) == 1 && v >= 0 && v < 120) s_deadzone = v;
+    if (args && sscanf(args, "tilt %i", &v) == 1 && v > 0 && v <= 0x100) s_tilt_speed = v;
+    uint8_t sticks[4] = {128, 128, 128, 128};
+    (void)psx_mod_read_local_pad_sticks(0, sticks);
+    snprintf(reply, (size_t)cap, "invertx=%d inverty=%d deadzone=%d tiltspeed=0x%x tilt=%d rx=%u ry=%u",
+             s_invert_x, s_invert_y, s_deadzone, s_tilt_speed, s_tilt, sticks[2], sticks[3]);
+    return 0;
+}
+
+PSX_MOD_CONSTRUCTOR(spyro_register_camera) {
+    (void)psx_mod_register_instruction_plugin("spyro.stick-camera", SPYRO_CAM_POLL_HOOK,
+                                              SPYRO_CAM_POLL_WORD, cam_poll);
+    (void)psx_mod_register_instruction_plugin("spyro.stick-camera", SPYRO_CAM_PRESET_HOOK,
+                                              SPYRO_CAM_PRESET_WORD, cam_preset);
+    (void)psx_mod_register_command("spyro_cam", spyro_cam_command);
+}
