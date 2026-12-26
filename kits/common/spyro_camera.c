@@ -32,6 +32,8 @@
  *   SPYRO_CAM_POLL_WORD      its instruction word
  *   SPYRO_CAM_YAW_GP         the manual yaw word, gp-relative offset
  *   SPYRO_CAM_YAW_MAX        what L2/R2 write there
+ *   SPYRO_CAM_RECENTER_GP    the camera's recentre timer, gp-relative offset
+ *   SPYRO_CAM_RECENTER_TICKS what a held button keeps it at
  *   SPYRO_CAM_PAD_HELD       Spyro's held-buttons word (game bit layout)
  *   SPYRO_CAM_CTRL_FLAGS     Spyro's control flags; bit 0x1000 refuses turning
  *   SPYRO_CAM_BASE           g_Camera
@@ -176,7 +178,20 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
         cpu->write_word(cpu->gpr[28] + SPYRO_CAM_YAW_GP, 1u);
     }
 
-    /* Tilt: accumulate, release while Spyro moves with the stick at rest. */
+    /* The game turns the camera back behind Spyro once its recentre timer
+     * (gp-relative, SPYRO_CAM_RECENTER_TICKS) runs out with no button held;
+     * a held button keeps it full, which is the pause after an L2/R2 turn.
+     * The stick is no button, so without this the camera started back the
+     * moment it was turned. A deflected stick keeps the timer full the same
+     * way; once the timer has run out the tilt eases back with the turn. */
+    const int stick_active = sx != 0 || sy != 0;
+    const uint32_t timer_addr = cpu->gpr[28] + SPYRO_CAM_RECENTER_GP;
+    if (stick_active && !flags_refuse)
+        cpu->write_word(timer_addr, SPYRO_CAM_RECENTER_TICKS);
+    const int recentring = !stick_active && cpu->read_word(timer_addr) == 0;
+
+    /* Tilt: accumulate, release while Spyro moves with the stick at rest or
+     * when the game recentres. */
     if (sy != 0 && !flags_refuse && !looking) {
         s_tilt += (s_invert_y ? sy : -sy) * s_tilt_speed / 127;   /* stick up (raw < 128) looks up */
         if (s_tilt > TILT_UP) s_tilt = TILT_UP;
@@ -184,7 +199,7 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
         s_rest_frames = 0;
     } else if (s_tilt != 0) {
         const int moving = (held & PAD_DPAD) != 0 || stick_axis(sticks[0]) != 0 || stick_axis(sticks[1]) != 0;
-        if (moving && ++s_rest_frames > 12) {
+        if (recentring || (moving && ++s_rest_frames > 12)) {
             const int step = 0x20;
             s_tilt = s_tilt > step ? s_tilt - step : (s_tilt < -step ? s_tilt + step : 0);
         }
