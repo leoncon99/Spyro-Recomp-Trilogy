@@ -35,6 +35,7 @@
  *   SPYRO_CAM_YAW_MAX        what L2/R2 write there
  *   SPYRO_CAM_RECENTER_GP    the camera's recentre timer, gp-relative offset
  *   SPYRO_CAM_RECENTER_TICKS what a held button keeps it at
+ *   SPYRO_CAM_DELTA          the game's frame delta the timer counts down by
  *   SPYRO_CAM_PAD_HELD       Spyro's held-buttons word (game bit layout)
  *   SPYRO_CAM_CTRL_FLAGS     Spyro's control flags; bit 0x1000 refuses turning
  *   SPYRO_CAM_BASE           g_Camera
@@ -85,6 +86,7 @@ static int s_spring_applied;                 /* tilt already in the spring's ang
 static int s_target_valid;                   /* the target words below are ours */
 static int s_target_elev, s_target_off;      /* what this code last wrote into the target */
 static int s_target_c, s_target_o;           /* the tilt parts in them */
+static int s_tilt_wait;                      /* own recentre timer for the tilt */
 static int s_rest_frames;                    /* frames Spyro moved with the stick at rest */
 
 /* -127..127 past the dead zone, scaled back to the full range. */
@@ -195,7 +197,15 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
      * camera keeps where it was put until he moves. */
     if ((stick_active || (s_hold_still && !moving)) && !flags_refuse)
         cpu->write_word(timer_addr, SPYRO_CAM_RECENTER_TICKS);
-    const int recentring = !stick_active && cpu->read_word(timer_addr) == 0;
+    /* The game only runs its timer down while its own angles are off behind
+     * Spyro, and looking up into the sky stays inside that window, so the
+     * tilt keeps its own copy of the timer, counted with the game's delta. */
+    if (stick_active || (s_hold_still && !moving))
+        s_tilt_wait = SPYRO_CAM_RECENTER_TICKS;
+    else if (s_tilt_wait > 0)
+        s_tilt_wait -= (int)cpu->read_word(SPYRO_CAM_DELTA);
+    const int recentring = !stick_active &&
+        (s_tilt_wait <= 0 || cpu->read_word(timer_addr) == 0);
 
     /* Tilt: accumulate, release while Spyro moves with the stick at rest or
      * when the game recentres. */
