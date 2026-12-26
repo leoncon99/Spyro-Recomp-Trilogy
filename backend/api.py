@@ -11,7 +11,7 @@ from typing import Any, Optional
 from . import builder, controls, discs, settings, storage, tools, updater, playtime
 from .catalog import EDITIONS as GAMES, EDITIONS_BY_ID as GAMES_BY_ID, GAME_IDS, KIT_STAMP
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 
 
 class Api:
