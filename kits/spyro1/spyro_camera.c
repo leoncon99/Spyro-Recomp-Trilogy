@@ -24,7 +24,8 @@
  * Addresses are this kit's own.
  *
  * Options (manifest [[option]], set in the app's Camera group): tilt (off:
- * the stick only turns), invert_x, invert_y, deadzone (%); changes apply live.
+ * the stick only turns), invert_x, invert_y, deadzone (%), hold_still (no
+ * recentring while Spyro stands); changes apply live.
  *
  * Per kit (compile definitions):
  *   SPYRO_CAM_POLL_HOOK      first instruction of the shoulder poll after it
@@ -73,6 +74,7 @@
 static volatile int s_invert_x = 0;          /* 1: right turns left */
 static volatile int s_invert_y = 0;          /* 1: up looks down */
 static volatile int s_tilt_on = 1;           /* 0: the stick only turns */
+static volatile int s_hold_still = 1;        /* 1: no recentring while Spyro stands */
 static int s_options_read;
 static volatile int s_deadzone = 32;         /* of 127 (option "deadzone" in %, default 25) */
 static volatile int s_tilt_speed = SPYRO_CAM_TILT_SPEED;  /* per frame at full deflection */
@@ -130,6 +132,7 @@ static void read_options(void) {
     if (psx_mod_option_value("spyro.stick-camera", "stick-camera", "deadzone", v, sizeof v) && v[0])
         s_deadzone = pct_to_deadzone(atoi(v));
     s_tilt_on = option_bool("tilt", 1);
+    s_hold_still = option_bool("hold_still", 1);
     s_invert_x = option_bool("invert_x", 0);
     s_invert_y = option_bool("invert_y", 0);
     s_options_read = 1;
@@ -138,6 +141,7 @@ static void read_options(void) {
 static int cam_option_changed(const char* option_id, const char* value) {
     const int on = value && (strcmp(value, "true") == 0 || strcmp(value, "1") == 0);
     if (strcmp(option_id, "tilt") == 0) s_tilt_on = on;
+    else if (strcmp(option_id, "hold_still") == 0) s_hold_still = on;
     else if (strcmp(option_id, "invert_x") == 0) s_invert_x = on;
     else if (strcmp(option_id, "invert_y") == 0) s_invert_y = on;
     else if (strcmp(option_id, "deadzone") == 0) s_deadzone = pct_to_deadzone(value ? atoi(value) : 25);
@@ -185,8 +189,11 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
      * moment it was turned. A deflected stick keeps the timer full the same
      * way; once the timer has run out the tilt eases back with the turn. */
     const int stick_active = sx != 0 || sy != 0;
+    const int moving = (held & PAD_DPAD) != 0 || stick_axis(sticks[0]) != 0 || stick_axis(sticks[1]) != 0;
     const uint32_t timer_addr = cpu->gpr[28] + SPYRO_CAM_RECENTER_GP;
-    if (stick_active && !flags_refuse)
+    /* Option hold_still: while Spyro stands the timer stays full too, so the
+     * camera keeps where it was put until he moves. */
+    if ((stick_active || (s_hold_still && !moving)) && !flags_refuse)
         cpu->write_word(timer_addr, SPYRO_CAM_RECENTER_TICKS);
     const int recentring = !stick_active && cpu->read_word(timer_addr) == 0;
 
@@ -198,7 +205,6 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
         if (s_tilt < TILT_DOWN) s_tilt = TILT_DOWN;
         s_rest_frames = 0;
     } else if (s_tilt != 0) {
-        const int moving = (held & PAD_DPAD) != 0 || stick_axis(sticks[0]) != 0 || stick_axis(sticks[1]) != 0;
         if (recentring || (moving && ++s_rest_frames > 12)) {
             const int step = 0x20;
             s_tilt = s_tilt > step ? s_tilt - step : (s_tilt < -step ? s_tilt + step : 0);

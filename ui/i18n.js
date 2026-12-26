@@ -301,6 +301,8 @@ const STRINGS = {
     "set.stick_camera_invert_x.help": "Stick nach rechts dreht die Kamera nach links.",
     "set.stick_camera_invert_y": "Hoch/runter umkehren",
     "set.stick_camera_invert_y.help": "Stick nach oben schaut nach unten.",
+    "set.stick_camera_hold": "Im Stand nicht zentrieren",
+    "set.stick_camera_hold.help": "Solange Spyro steht, bleibt die Kamera, wo du sie hingestellt hast. Erst wenn er losläuft, dreht sie sich wieder hinter ihn.",
     "set.stick_camera_deadzone": "Totzone (%)",
     "set.stick_camera_deadzone.help": "Wie weit der Stick bewegt werden muss, bevor sich die Kamera dreht. Höher stellen, wenn sich die Kamera von selbst bewegt.",
     "set.stick_camera": "Kamera mit rechtem Stick",

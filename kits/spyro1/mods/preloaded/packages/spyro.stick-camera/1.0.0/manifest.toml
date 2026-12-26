@@ -48,6 +48,15 @@ default = "false"
 
 [[option]]
 feature = "stick-camera"
+id = "hold_still"
+label = "Keep the camera while standing"
+description = "The camera only turns back behind Spyro once he moves."
+group = "Enhancements"
+type = "boolean"
+default = "true"
+
+[[option]]
+feature = "stick-camera"
 id = "deadzone"
 label = "Dead zone (%)"
 description = "How far the stick has to move before the camera turns."

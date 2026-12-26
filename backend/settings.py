@@ -108,6 +108,11 @@ SCHEMA += [
      "option": "invert_y", "parent": "stick_camera",
      "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
      "label": "Invert up/down", "group": "camera", "help": "Pushing up looks down."},
+    {"id": "stick_camera_hold", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
+     "option": "hold_still", "parent": "stick_camera",
+     "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": True,
+     "label": "Don't recentre while standing", "group": "camera",
+     "help": "While Spyro stands, the camera stays where you put it. It only turns back behind him once he moves."},
     {"id": "stick_camera_deadzone", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
      "option": "deadzone", "parent": "stick_camera",
      "games": ("spyro1",), "regions": ("PAL",), "kind": "int", "min": 5, "max": 50, "step": 5, "default": 25,
@@ -134,7 +139,7 @@ _ORDER = ["fullscreen", "vsync", "show_fps",
           "antialiasing_mode", "dithering", "pgxp",
           "crt_filter", "scanlines",
           "volume",
-          "stick_camera", "stick_camera_tilt", "stick_camera_invert_x", "stick_camera_invert_y", "stick_camera_deadzone",
+          "stick_camera", "stick_camera_tilt", "stick_camera_invert_x", "stick_camera_invert_y", "stick_camera_hold", "stick_camera_deadzone",
           "rewind", "record_replays"]
 SCHEMA.sort(key=lambda s: _ORDER.index(s["id"]))
 SCHEMA_BY_ID = {s["id"]: s for s in SCHEMA}
