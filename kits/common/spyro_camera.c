@@ -63,10 +63,16 @@
 #define PAD_DPAD     0xF000u
 #define CTRL_NO_TURN 0x1000u
 
-/* The look mode's limits (the game's own, Triangle held). */
-#define TILT_UP     0x500
-#define TILT_DOWN  (-0x3D0)
-#define TILT_SPLIT  0x140
+/* Tilt limits, narrower than the look mode's own (Triangle: 0x500 down,
+ * 0x3D0 up, camera lowered by up to 0x140). Above Spyro the camera's angle
+ * is the preset's 0xA0 plus the tilt; past about 65 degrees (0x2E0) it got
+ * close to straight overhead and turned erratically. Looking up lowers the
+ * camera by at most TILT_SPLIT and aims the rest; lowered further it sank
+ * towards the ground, the game's check for a clear view to Spyro failed
+ * and the game pulled the camera around on its own. */
+#define TILT_UP     0x240
+#define TILT_DOWN  (-0x2C0)
+#define TILT_SPLIT  0x60
 /* Tilt speed per frame at full deflection: as fast as the L2/R2 turn. With
  * the follow spring's usual preset the turn settles at manual yaw x 4 / 256
  * per tick (0x400 -> 0x10, about 84 degrees a second on both standards, PAL's
