@@ -60,7 +60,7 @@
 #define TILT_DOWN  (-0x3D0)
 #define TILT_SPLIT  0x140
 #ifndef SPYRO_CAM_TILT_SPEED
-#define SPYRO_CAM_TILT_SPEED 0x60    /* twice the look mode's d-pad step */
+#define SPYRO_CAM_TILT_SPEED 0x48    /* 1.5x the look mode's d-pad step */
 #endif
 
 static volatile int s_invert_x = 0;          /* 1: right turns left */
@@ -117,8 +117,13 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
     const int sx = stick_axis(sticks[2]);
     const int sy = stick_axis(sticks[3]);
     const uint32_t held = cpu->read_word(SPYRO_CAM_PAD_HELD);
-    const int refused = (cpu->read_word(SPYRO_CAM_CTRL_FLAGS) & CTRL_NO_TURN) != 0
-                        || cpu->read_word(CAM_OFF_CENTER) != 0;
+    /* The game refuses its own L2/R2 turn while its control flags say so or
+     * Spyro is off the screen's middle. Tilting moves Spyro on the screen
+     * itself (looking far down puts him near the top), so only the flags
+     * hold the tilt back; otherwise a steep tilt locked the stick for
+     * seconds until the off-centre count ran down. */
+    const int flags_refuse = (cpu->read_word(SPYRO_CAM_CTRL_FLAGS) & CTRL_NO_TURN) != 0;
+    const int refused = flags_refuse || cpu->read_word(CAM_OFF_CENTER) != 0;
     const int looking = (held & PAD_TRIANGLE) != 0 || cpu->read_word(CAM_LOOK_PITCH) != 0;
 
     /* Turn: the game zeroed the word just before this instruction and writes
@@ -129,7 +134,7 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
     }
 
     /* Tilt: accumulate, release while Spyro moves with the stick at rest. */
-    if (sy != 0 && !refused && !looking) {
+    if (sy != 0 && !flags_refuse && !looking) {
         s_tilt += (s_invert_y ? sy : -sy) * s_tilt_speed / 127;   /* stick up (raw < 128) looks up */
         if (s_tilt > TILT_UP) s_tilt = TILT_UP;
         if (s_tilt < TILT_DOWN) s_tilt = TILT_DOWN;
@@ -150,7 +155,7 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
      * whole tilt; one that kept last frame's target (which already holds the
      * earlier tilt) only gets the change. Not in the look mode, which tilts
      * by itself. */
-    if (looking || refused) {
+    if (looking || flags_refuse) {
         s_applied = 0;                    /* the game owns the angles now */
         return;
     }
