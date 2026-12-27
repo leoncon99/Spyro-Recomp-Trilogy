@@ -40,6 +40,13 @@ no prebuilt games** – everything is created on your PC from your images.
   level detail, because their level renderer fades out and drops scenery
   beyond a fixed depth. Only drawing changes: objects behave as in the
   original.
+- **Right-stick camera** (Spyro 1, off by default): the right stick turns the
+  camera around Spyro, pushing it up tilts the camera to look down on him,
+  and pressing it in (R3) swings it back behind him at once. L2 and R2 keep
+  working. Left/right and up/down can be inverted, the dead zone is
+  adjustable. With **Don't recentre while standing** (also off by default,
+  works with the game's camera set to Passive) the camera stays where you put
+  it until Spyro moves.
 - **Hide black borders** (NTSC versions): the NTSC games leave thin black bars
   at the top and bottom that a CRT TV hid. This option removes them and fills
   a 4:3 picture, like a CRT did. Off by default.
@@ -155,6 +162,7 @@ app (Settings → Controls). On top of that, the games know these shortcuts:
 | Save states (12 slots) | F7 | Select + R1 |
 | Quick save / quick load | F5 / Shift+F5 | – |
 | Rewind (switch on in Settings → Assists) | F8 | Select + R3 |
+| Recentre the camera (Spyro 1, right-stick camera on) | – | R3 |
 | Fast forward while held | Tab | Select + L1 |
 | Fast forward on / off | F9 | – |
 | Fullscreen on / off | Alt+Enter or Ctrl+F | – |
@@ -217,6 +225,8 @@ powershell -ExecutionPolicy Bypass -File .\package.ps1 -RunOnly  # run directly
   The app downloads it on first run and does not include it. Games built with
   it must not be used commercially.
 - recomp-ui: MIT licence.
+- The right-stick camera follows the approach of
+  [psx-spyro](https://github.com/SomeoneIsWorking/psx-spyro) (MIT licence).
 - Fonts: Fredoka and Atkinson Hyperlegible, SIL Open Font License 1.1
   (licence texts in `ui/fonts/` and `kits/*/assets/spyro/`).
 - Unofficial fan project, not affiliated with Sony Interactive Entertainment,
