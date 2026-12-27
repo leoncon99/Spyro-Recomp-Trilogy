@@ -19,6 +19,8 @@
 extern "C" int g_psx_display_crop_rows;   // framework patch level 8 (gpu.c)
 extern "C" int g_spyro_crop_user;          // spyro_crop.c
 extern "C" int spyro_crop_rows(void);     // spyro_crop.c
+extern "C" int psx_mod_set_option_live(const char *package_id, const char *feature_id,
+                                       const char *option_id, const char *value);  // mod runtime
 #define SPYRO_HAS_SAVESTATE 1
 #endif
 
@@ -92,6 +94,7 @@ const Entry kGerman[] = {
     {"Disc", "Disc"},
     {"Retro", "Retro"},
     {"Assists", "Spielhilfen"},
+    {"Camera", "Kamera"},
 
     /* Rows shared with the app's settings (level 15): the app's wording. */
     {"Off (lowest latency)", "Aus (geringste Latenz)"},
@@ -138,6 +141,19 @@ const Entry kGerman[] = {
     {"Trinitron", "Trinitron"},
     {"Dark lines like on old TVs. Applies with a quick restart.",
      "Dunkle Zeilen wie bei alten Fernsehern. Gilt nach kurzem Neustart."},
+    {"Right-stick camera", "Kamera mit rechtem Stick"},
+    {"The right stick turns the camera around Spyro, pushing it up looks down on him, R3 recentres it. Applies with a quick restart.",
+     "Der rechte Stick dreht die Kamera um Spyro, nach oben schaut sie von oben auf ihn, R3 zentriert sie. Gilt nach kurzem Neustart."},
+    {"Invert left/right", "Links/rechts umkehren"},
+    {"Pushing right turns the camera to the left.", "Stick nach rechts dreht die Kamera nach links."},
+    {"Invert up/down", "Hoch/runter umkehren"},
+    {"Pulling the stick down tilts the camera instead of pushing it up.",
+     "Die Kamera neigt sich mit Stick nach unten statt nach oben."},
+    {"Dead zone (%)", "Totzone (%)"},
+    {"How far the stick has to move before the camera turns.", "Wie weit der Stick ausschlagen muss, bevor sich die Kamera dreht."},
+    {"Don't recentre while standing", "Im Stand nicht zentrieren"},
+    {"While Spyro stands, the camera stays where you put it. Works with the game's camera set to Passive. Applies with a quick restart.",
+     "Solange Spyro steht, bleibt die Kamera, wo du sie hingestellt hast. Wirkt mit der Kamera-Einstellung „Passiv“ im Spiel. Gilt nach kurzem Neustart."},
     {"Rewind", "Zurückspulen"},
     {"F8 or Select + R3 shows the last 12 seconds; pick a moment and load it. Applies with a quick restart.",
      "F8 oder Select + R3 zeigt die letzten 12 Sekunden – Moment wählen und laden. Gilt nach kurzem Neustart."},
@@ -382,6 +398,19 @@ constexpr int kSessionDrawDistance = 104;
 bool drawdist_offered() { return bundled("spyro.draw-distance"); }
 int g_drawdist_session = -1;
 
+/* Sessions 105-109: the right-stick camera (spyro_camera.c). 105 and 109
+ * switch the stick-camera and hold-camera features (quick restart); 106-108
+ * are the stick camera's options, saved in state.toml and applied live. */
+constexpr int kSessionStickCamera = 105;
+constexpr int kSessionCamInvertX = 106;
+constexpr int kSessionCamInvertY = 107;
+constexpr int kSessionCamDeadzone = 108;
+constexpr int kSessionCamHold = 109;
+constexpr const char *kCamPkg = "spyro.stick-camera";
+bool camera_offered() { return bundled(kCamPkg); }
+int g_stickcam_session = -1;
+int g_camhold_session = -1;
+
 bool crop_offered() {
     if (g_exe_dir.empty() || spyro_crop_rows() <= 0) return false;
     std::FILE *f = std::fopen((g_exe_dir + "/mods/bundled/spyro.crop-borders/1.0.0/manifest.toml").c_str(), "rb");
@@ -450,7 +479,113 @@ bool feature_set(const char *pkg, const char *feat, int on) {
     return std::rename(tmp.c_str(), path.c_str()) == 0;
 }
 
+/* One option of a feature, from its [feature.values] table in state.toml. */
+std::string option_get(const char *pkg, const char *feat, const char *opt, const char *fallback) {
+    const std::string t = read_file(g_exe_dir + "/mods/state.toml");
+    size_t b = 0, e = 0;
+    if (!find_feature_block(t, pkg, feat, &b, &e) || t.compare(e, 16, "[feature.values]") != 0) return fallback;
+    size_t vend = t.find("\n[", e + 16);
+    vend = vend == std::string::npos ? t.size() : vend + 1;
+    const std::string values = t.substr(e, vend - e);
+    const std::string key = std::string("\n") + opt + " = ";
+    const size_t k = values.find(key);
+    if (k == std::string::npos) return fallback;
+    size_t v = k + key.size();
+    size_t eol = values.find('\n', v);
+    std::string val = values.substr(v, eol == std::string::npos ? std::string::npos : eol - v);
+    if (val.size() >= 2 && val.front() == '"' && val.back() == '"') val = val.substr(1, val.size() - 2);
+    return val;
+}
+
+bool option_set(const char *pkg, const char *feat, const char *opt, const std::string &val) {
+    const std::string path = g_exe_dir + "/mods/state.toml";
+    std::string t = read_file(path);
+    size_t b = 0, e = 0;
+    if (!find_feature_block(t, pkg, feat, &b, &e)) {
+        if (!feature_set(pkg, feat, feature_get(pkg, feat))) return false;
+        t = read_file(path);
+        if (!find_feature_block(t, pkg, feat, &b, &e)) return false;
+    }
+    const std::string line = std::string(opt) + " = \"" + val + "\"\n";
+    if (t.compare(e, 16, "[feature.values]") != 0) {
+        t.insert(e, "[feature.values]\n" + line);
+    } else {
+        size_t vend = t.find("\n[", e + 16);
+        vend = vend == std::string::npos ? t.size() : vend + 1;
+        const std::string key = std::string("\n") + opt + " = ";
+        const size_t k = t.find(key, e + 15);
+        if (k != std::string::npos && k < vend) {
+            size_t eol = t.find('\n', k + 1);
+            eol = eol == std::string::npos ? t.size() : eol + 1;
+            t.replace(k + 1, eol - (k + 1), line);
+        } else {
+            if (vend > 0 && t[vend - 1] != '\n') { t.insert(vend, "\n"); ++vend; }
+            while (vend > e + 17 && t[vend - 1] == '\n' && t[vend - 2] == '\n') --vend;   // before blank lines
+            t.insert(vend, line);
+        }
+    }
+    const std::string tmp = path + ".tmp";
+    std::FILE *f = std::fopen(tmp.c_str(), "wb");
+    if (!f) return false;
+    const bool ok = std::fwrite(t.data(), 1, t.size(), f) == t.size();
+    std::fclose(f);
+    if (!ok) return false;
+    std::remove(path.c_str());
+    return std::rename(tmp.c_str(), path.c_str()) == 0;
+}
+
+/* The stick camera's own rows only while it is switched on (the choice
+ * that the next session runs; switching it on restarts the game anyway). */
+bool camera_option_offered() { return camera_offered() && feature_get(kCamPkg, "stick-camera"); }
+
+int camera_session_get(int setting, int *out) {
+    switch (setting) {
+    case kSessionStickCamera: *out = feature_get(kCamPkg, "stick-camera"); return 1;
+    case kSessionCamHold: *out = feature_get(kCamPkg, "hold-camera"); return 1;
+    case kSessionCamInvertX: *out = option_get(kCamPkg, "stick-camera", "invert_x", "false") == "true"; return 1;
+    case kSessionCamInvertY: *out = option_get(kCamPkg, "stick-camera", "invert_y", "false") == "true"; return 1;
+    case kSessionCamDeadzone: {
+        int v = std::atoi(option_get(kCamPkg, "stick-camera", "deadzone", "25").c_str());
+        if (v < 5) v = 5;
+        if (v > 50) v = 50;
+        *out = v;
+        return 1;
+    }
+    }
+    return 0;
+}
+
+int camera_session_set(int setting, int value) {
+    if (setting == kSessionStickCamera || setting == kSessionCamHold) {
+        const char *feat = setting == kSessionStickCamera ? "stick-camera" : "hold-camera";
+        int &session = setting == kSessionStickCamera ? g_stickcam_session : g_camhold_session;
+        if (session < 0) session = feature_get(kCamPkg, feat);
+        if (!feature_set(kCamPkg, feat, value ? 1 : 0)) return 0;
+        return (value ? 1 : 0) == session ? 1 : PSX_MENU_SESSION_AT_RESTART;   // quick restart
+    }
+    const char *opt = setting == kSessionCamInvertX ? "invert_x" : setting == kSessionCamInvertY ? "invert_y" : "deadzone";
+    std::string val;
+    if (setting == kSessionCamDeadzone) {
+        int v = value < 5 ? 5 : value > 50 ? 50 : value;
+        val = std::to_string(v - v % 5);
+    } else {
+        val = value ? "true" : "false";
+    }
+    if (!option_set(kCamPkg, "stick-camera", opt, val)) return 0;
+    (void)psx_mod_set_option_live(kCamPkg, "stick-camera", opt, val.c_str());   // 0 until it runs: next start
+    return 1;
+}
+
+bool is_camera_session(int setting) { return setting >= kSessionStickCamera && setting <= kSessionCamHold; }
+bool camera_session_offered(int setting) {
+    return setting == kSessionStickCamera || setting == kSessionCamHold ? camera_offered() : camera_option_offered();
+}
+
 int spyro_session_get(int setting, int *out) {
+    if (is_camera_session(setting)) {
+        if (!out || !camera_session_offered(setting)) return 0;
+        return camera_session_get(setting, out);
+    }
     if (setting == kSessionCropBorders) {
         if (!out || !crop_offered()) return 0;
         *out = feature_get("spyro.crop-borders", "crop-borders");
@@ -473,10 +608,15 @@ int spyro_session_enabled(int setting) {
     if (setting == kSessionCropBorders) return crop_offered() ? 1 : 0;
     if (setting == kSessionWidescreen) return widescreen_offered() ? 1 : 0;
     if (setting == kSessionDrawDistance) return drawdist_offered() ? 1 : 0;
+    if (is_camera_session(setting)) return camera_session_offered(setting) ? 1 : 0;
     return g_inner_session_enabled ? g_inner_session_enabled(setting) : 0;
 }
 
 int spyro_session_set(int setting, int value) {
+    if (is_camera_session(setting)) {
+        if (!camera_session_offered(setting)) return 0;
+        return camera_session_set(setting, value);
+    }
     if (setting == kSessionCropBorders) {
         if (!crop_offered()) return 0;
         if (!feature_set("spyro.crop-borders", "crop-borders", value ? 1 : 0)) return 0;
