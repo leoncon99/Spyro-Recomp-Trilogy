@@ -91,16 +91,16 @@ SCHEMA += [
     # Its sub-settings are options of the same mod feature ("@modopt", stored
     # in the feature's values in mods/state.toml) and show under it while on.
     {"id": "stick_camera", "section": "@mod", "mod": ("spyro.stick-camera", "stick-camera"),
-     "games": ("spyro1", "spyro2"), "regions": ("PAL", "NTSC"), "kind": "bool", "default": False,
+     "games": ("spyro1", "spyro2", "spyro3"), "regions": ("PAL", "NTSC"), "kind": "bool", "default": False,
      "label": "Right-stick camera", "group": "camera",
      "help": "The right stick turns the camera around Spyro; pushing it up tilts the camera to look down on him, pressing it in (R3) recentres the camera. L2 and R2 still work."},
     {"id": "stick_camera_invert_x", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
      "option": "invert_x", "parent": "stick_camera",
-     "games": ("spyro1", "spyro2"), "regions": ("PAL", "NTSC"), "kind": "bool", "default": False,
+     "games": ("spyro1", "spyro2", "spyro3"), "regions": ("PAL", "NTSC"), "kind": "bool", "default": False,
      "label": "Invert left/right", "group": "camera", "help": "Pushing right turns the camera to the left."},
     {"id": "stick_camera_invert_y", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
      "option": "invert_y", "parent": "stick_camera",
-     "games": ("spyro1", "spyro2"), "regions": ("PAL", "NTSC"), "kind": "bool", "default": False,
+     "games": ("spyro1", "spyro2", "spyro3"), "regions": ("PAL", "NTSC"), "kind": "bool", "default": False,
      "label": "Invert up/down", "group": "camera", "help": "Pulling the stick down tilts the camera instead of pushing it up."},
     {"id": "camera_hold", "section": "@mod", "mod": ("spyro.stick-camera", "hold-camera"),
      "games": ("spyro1",), "regions": ("PAL", "NTSC"), "kind": "bool", "default": False,
@@ -108,7 +108,7 @@ SCHEMA += [
      "help": "While Spyro stands, the camera stays where L2/R2 or the stick put it. It only turns back behind him once he moves. Works with the game's camera set to Passive."},
     {"id": "stick_camera_deadzone", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
      "option": "deadzone", "parent": "stick_camera",
-     "games": ("spyro1", "spyro2"), "regions": ("PAL", "NTSC"), "kind": "int", "min": 5, "max": 50, "step": 5, "default": 25,
+     "games": ("spyro1", "spyro2", "spyro3"), "regions": ("PAL", "NTSC"), "kind": "int", "min": 5, "max": 50, "step": 5, "default": 25,
      "label": "Dead zone (%)", "group": "camera",
      "help": "How far the stick has to move before the camera turns. Raise it if the camera drifts on its own."},
 ]
