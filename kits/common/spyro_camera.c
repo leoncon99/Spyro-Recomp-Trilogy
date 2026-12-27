@@ -94,7 +94,6 @@ static int s_spring_applied;                 /* tilt already in the spring's ang
 static int s_target_valid;                   /* the target words below are ours */
 static int s_target_elev, s_target_off;      /* what this code last wrote into the target */
 static int s_target_c, s_target_o;           /* the tilt parts in them */
-static int s_rest_frames;                    /* frames Spyro moved with the stick at rest */
 
 /* -127..127 past the dead zone, scaled back to the full range. */
 static int stick_axis(uint8_t raw) {
@@ -214,9 +213,8 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
         s_tilt += (s_invert_y ? sy : -sy) * s_tilt_speed / 127;   /* stick up (raw < 128) looks up */
         if (s_tilt > TILT_UP) s_tilt = TILT_UP;
         if (s_tilt < TILT_DOWN) s_tilt = TILT_DOWN;
-        s_rest_frames = 0;
     } else if (s_tilt != 0) {
-        if (recentring || (moving && ++s_rest_frames > 12)) {
+        if (recentring || moving) {
             /* Slows down towards the end like the game's own turn back. */
             int step = (s_tilt < 0 ? -s_tilt : s_tilt) / 8;
             if (step < 6) step = 6;
