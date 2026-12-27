@@ -15,6 +15,8 @@ no prebuilt games** – everything is created on your PC from your images.
 
 ## Features
 
+### The app
+
 - **Guided setup:** pick your images (or a folder). The app identifies and
   verifies them (serial, size, SHA-1, LibCrypt `.sbi`) and builds the games
   you choose.
@@ -25,31 +27,21 @@ no prebuilt games** – everything is created on your PC from your images.
   when you last played it.
 - **Original look by default:** native resolution, sharp pixels and the
   console's dithering – change anything you like per game.
-- **Per-game settings:** fullscreen, VSync, internal resolution (1× up to 9×
-  or match your monitor), antialiasing, texture filtering, picture scaling,
-  dithering, CRT filter and scanlines, wobble fix (PGXP, experimental),
-  volume, and keyboard and controller bindings.
-- **Widescreen (16:9)** (off by default, all games and versions): shows more
-  of the world at the sides while playing, in conversations, the pause menu
-  and loading flights. Title screens, storybook pages and cutscenes stay 4:3,
-  so nothing odd shows up at their edges. On NTSC the black bars are hidden
-  in 16:9.
-- **Greater draw distance** (off by default): objects such as gems and
-  enemies are drawn twice as far away. In Spyro 1 the textured, detailed
-  scenery also reaches four times as far; Spyro 2 and 3 keep their original
-  level detail, because their level renderer fades out and drops scenery
-  beyond a fixed depth. Only drawing changes: objects behave as in the
-  original.
-- **Right-stick camera** (off by default, all games and versions): the right
-  stick turns the camera around Spyro, pushing it up tilts the camera to look
-  down on him, and pressing it in (R3) swings it back behind him at once. The
-  shoulder buttons keep working. Left/right and up/down can be inverted, the
-  dead zone is adjustable. In Spyro 1, **Don't recentre while standing** (also
-  off by default, works with the game's camera set to Passive) keeps the
-  camera where you put it until Spyro moves; Spyro 2 and 3 do that already.
-- **Hide black borders** (NTSC versions): the NTSC games leave thin black bars
-  at the top and bottom that a CRT TV hid. This option removes them and fills
-  a 4:3 picture, like a CRT did. Off by default.
+- **Per-game settings,** grouped as Display, Graphics, Retro, Audio, Camera,
+  Assists and Controls: from fullscreen and internal resolution (1× up to 9×
+  or match your monitor) to a CRT filter, keyboard and controller bindings.
+  Each setting explains itself when you point at it.
+- **Safe saves:** memory cards live outside the build folders, so rebuilding or
+  updating never touches them. Each version (PAL / NTSC) has its own cards.
+- **Updates from inside the app** (Windows): checks GitHub for a new release
+  on start, downloads it (checksum-verified) and restarts into it. Can be
+  switched off. On Linux you install the new Flatpak instead.
+- **Windows and Linux:** the same app and the same games on both, Linux as a
+  Flatpak.
+- **Languages:** English and German.
+
+### In the game
+
 - **In-game menu** (F10 · Ctrl+L · Select+L3) in the app's style, with the
   same settings in the same order as the app. A change in one shows in the
   other. Changing a setting that needs a restart resumes right where you were.
@@ -59,17 +51,33 @@ no prebuilt games** – everything is created on your PC from your images.
   They sit next to the game's own memory-card saves and never replace them.
 - **Rewind** (off by default, Settings → Assists): F8 or Select+R3 shows the
   last 12 seconds as a film strip – pick a moment and carry on from there.
-- **Frame-rate display and replays** (both off by default, Settings →
-  Display and Assists): show the frame rate from the start, or let PSXRecomp save each
-  session as a replay file in the game's `saves\replays` folder.
-- **Safe saves:** memory cards live outside the build folders, so rebuilding or
-  updating never touches them. Each version (PAL / NTSC) has its own cards.
-- **Updates from inside the app** (Windows): checks GitHub for a new release
-  on start, downloads it (checksum-verified) and restarts into it. Can be
-  switched off. On Linux you install the new Flatpak instead.
-- **Windows and Linux:** the same app and the same games on both, Linux as a
-  Flatpak.
-- **Languages:** English and German.
+
+### Optional features
+
+All off by default.
+
+- **Widescreen (16:9)** (all games and versions): shows more of the world at
+  the sides while playing, in conversations, the pause menu and loading
+  flights. Title screens, storybook pages and cutscenes stay 4:3, so nothing
+  odd shows up at their edges. On NTSC the black bars are hidden in 16:9.
+- **Greater draw distance:** objects such as gems and enemies are drawn twice
+  as far away. In Spyro 1 the textured, detailed scenery also reaches four
+  times as far; Spyro 2 and 3 keep their original level detail, because their
+  level renderer fades out and drops scenery beyond a fixed depth. Only
+  drawing changes: objects behave as in the original.
+- **Right-stick camera** (all games and versions): the right stick turns the
+  camera around Spyro, pushing it up tilts the camera to look down on him,
+  and pressing it in (R3) swings it back behind him at once. The shoulder
+  buttons keep working. Left/right and up/down can be inverted, the dead zone
+  is adjustable. In Spyro 1, **Don't recentre while standing** (works with
+  the game's camera set to Passive) keeps the camera where you put it until
+  Spyro moves; Spyro 2 and 3 do that already.
+- **Hide black borders** (NTSC versions): the NTSC games leave thin black bars
+  at the top and bottom that a CRT TV hid. This option removes them and fills
+  a 4:3 picture, like a CRT did.
+- **Frame-rate display and replays** (Settings → Display and Assists): show
+  the frame rate from the start, or let PSXRecomp save each session as a
+  replay file in the game's `saves\replays` folder.
 
 ## Screenshots
 
@@ -149,7 +157,9 @@ The Linux version is a Flatpak and works the same as the Windows version.
   `~/.var/app/io.github.leoncon99.SpyroRecompTrilogy/data/SpyroRecompTrilogy`.
   The Flatpak can't write outside its own folder, so the storage location
   can't be changed there.
-- **Steam Deck:** not tested yet.
+- **Steam Deck:** the games build and run. In Gaming Mode the app may
+  switch back and forth between gamepad and keyboard input
+  ([#10](https://github.com/leoncon99/Spyro-Recomp-Trilogy/issues/10)).
 
 ## Keys in the game
 
