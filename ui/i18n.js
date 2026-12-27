@@ -300,7 +300,7 @@ const STRINGS = {
     "set.stick_camera_invert_y": "Hoch/runter umkehren",
     "set.stick_camera_invert_y.help": "Die Kamera neigt sich mit Stick nach unten statt nach oben.",
     "set.camera_hold": "Im Stand nicht zentrieren",
-    "set.camera_hold.help": "Solange Spyro steht, bleibt die Kamera, wo L2/R2 oder der Stick sie hingestellt haben. Erst wenn er losläuft, dreht sie sich wieder hinter ihn.",
+    "set.camera_hold.help": "Solange Spyro steht, bleibt die Kamera, wo L2/R2 oder der Stick sie hingestellt haben. Erst wenn er losläuft, dreht sie sich wieder hinter ihn. Wirkt mit der Kamera-Einstellung „Passiv“ im Spiel.",
     "set.stick_camera_deadzone": "Totzone (%)",
     "set.stick_camera_deadzone.help": "Wie weit der Stick bewegt werden muss, bevor sich die Kamera dreht. Höher stellen, wenn sich die Kamera von selbst bewegt.",
     "set.stick_camera": "Kamera mit rechtem Stick",

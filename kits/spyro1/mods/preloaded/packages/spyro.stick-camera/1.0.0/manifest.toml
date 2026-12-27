@@ -22,7 +22,7 @@ default_enabled = false
 [[feature]]
 id = "hold-camera"
 name = "Don't recentre while standing"
-description = "While Spyro stands, the camera stays where L2/R2 or the stick put it. It turns back behind him once he moves."
+description = "While Spyro stands, the camera stays where L2/R2 or the stick put it. It turns back behind him once he moves. Works with the game's camera set to Passive."
 group = "Enhancements"
 default_enabled = false
 

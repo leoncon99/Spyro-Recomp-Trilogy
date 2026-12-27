@@ -105,7 +105,7 @@ SCHEMA += [
     {"id": "camera_hold", "section": "@mod", "mod": ("spyro.stick-camera", "hold-camera"),
      "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
      "label": "Don't recentre while standing", "group": "camera",
-     "help": "While Spyro stands, the camera stays where L2/R2 or the stick put it. It only turns back behind him once he moves."},
+     "help": "While Spyro stands, the camera stays where L2/R2 or the stick put it. It only turns back behind him once he moves. Works with the game's camera set to Passive."},
     {"id": "stick_camera_deadzone", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
      "option": "deadzone", "parent": "stick_camera",
      "games": ("spyro1",), "regions": ("PAL",), "kind": "int", "min": 5, "max": 50, "step": 5, "default": 25,

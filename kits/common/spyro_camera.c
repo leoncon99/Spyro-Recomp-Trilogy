@@ -38,6 +38,7 @@
  *   SPYRO_CAM_YAW_MAX        what L2/R2 write there
  *   SPYRO_CAM_RECENTER_GP    the camera's recentre timer, gp-relative offset
  *   SPYRO_CAM_RECENTER_TICKS what a held button keeps it at
+ *   SPYRO_CAM_MODE           the camera setting, bit 0x10 set = passive
  *   SPYRO_CAM_PAD_HELD       Spyro's held-buttons word (game bit layout)
  *   SPYRO_CAM_CTRL_FLAGS     Spyro's control flags; bit 0x1000 refuses turning
  *   SPYRO_CAM_BASE           g_Camera
@@ -200,7 +201,12 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
     /* The game only runs its timer down while its angles are clearly off
      * behind Spyro (as in the original, small changes stay); the tilt goes
      * back together with the game's turn back. */
-    const int recentring = !stick_active && cpu->read_word(timer_addr) == 0;
+    /* With the game's camera set to active (mode bit 0x10 clear) there is no
+     * timer: the camera swings back behind Spyro at once, L2/R2 and the
+     * stick alike, so the tilt goes back as soon as the stick is let go. */
+    const int active_cam = (cpu->read_word(SPYRO_CAM_MODE) & 0x10u) == 0;
+    const int recentring = !stick_active &&
+        (active_cam || cpu->read_word(timer_addr) == 0);
 
     /* Tilt: accumulate, release while Spyro moves with the stick at rest or
      * when the game recentres. */
