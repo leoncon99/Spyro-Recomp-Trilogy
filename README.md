@@ -27,7 +27,7 @@ no prebuilt games** – everything is created on your PC from your images.
   when you last played it.
 - **Original look by default:** native resolution, sharp pixels and the
   console's dithering – change anything you like per game.
-- **Per-game settings,** grouped as Display, Graphics, Retro, Audio, Camera,
+- **Per-game settings,** grouped as Display, Graphics, Retro, Sound, Camera,
   Assists and Controls: from fullscreen and internal resolution (1× up to 9×
   or match your monitor) to a CRT filter, keyboard and controller bindings.
   Each setting explains itself when you point at it.
