@@ -1,0 +1,54 @@
+format_version = 5
+id = "spyro.stick-camera"
+version = "1.0.0"
+name = "Right-stick camera"
+author = "Spyro Recomp Trilogy"
+description = "The right stick turns the camera around Spyro and tilts it to look down."
+resolver = "declarative"
+# Only the camera's target angles change while the stick is held; save states
+# stay in the normal slots.
+save_compatibility = "shared"
+
+[[target]]
+game_id = "*"
+
+[[feature]]
+id = "stick-camera"
+name = "Right-stick camera"
+description = "The right stick turns the camera around Spyro; pressing it in (R3) recentres it. L2 and R2 still work."
+group = "Enhancements"
+default_enabled = false
+
+[[option]]
+feature = "stick-camera"
+id = "invert_x"
+label = "Invert left/right"
+description = "Pushing right turns the camera to the left."
+group = "Enhancements"
+type = "boolean"
+default = "false"
+
+[[option]]
+feature = "stick-camera"
+id = "invert_y"
+label = "Invert up/down"
+description = "Pulling the stick down tilts the camera instead of pushing it up."
+group = "Enhancements"
+type = "boolean"
+default = "false"
+
+[[option]]
+feature = "stick-camera"
+id = "deadzone"
+label = "Dead zone (%)"
+description = "How far the stick has to move before the camera turns."
+group = "Enhancements"
+type = "integer"
+min = 5
+max = 50
+step = 5
+default = 25
+
+[[plugin]]
+feature = "stick-camera"
+id = "spyro.stick-camera"

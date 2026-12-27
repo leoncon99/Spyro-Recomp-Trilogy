@@ -408,6 +408,12 @@ constexpr int kSessionCamDeadzone = 108;
 constexpr int kSessionCamHold = 109;
 constexpr const char *kCamPkg = "spyro.stick-camera";
 bool camera_offered() { return bundled(kCamPkg); }
+std::string read_file(const std::string &path);
+/* "Don't recentre while standing" is its own feature, where the kit ships it. */
+bool camhold_offered() {
+    return camera_offered() &&
+           read_file(g_exe_dir + "/mods/bundled/" + kCamPkg + "/1.0.0/manifest.toml").find("id = \"hold-camera\"") != std::string::npos;
+}
 int g_stickcam_session = -1;
 int g_camhold_session = -1;
 
@@ -580,7 +586,8 @@ int camera_session_set(int setting, int value) {
 
 bool is_camera_session(int setting) { return setting >= kSessionStickCamera && setting <= kSessionCamHold; }
 bool camera_session_offered(int setting) {
-    return setting == kSessionStickCamera || setting == kSessionCamHold ? camera_offered() : camera_option_offered();
+    if (setting == kSessionCamHold) return camhold_offered();
+    return setting == kSessionStickCamera ? camera_offered() : camera_option_offered();
 }
 
 int spyro_session_get(int setting, int *out) {
