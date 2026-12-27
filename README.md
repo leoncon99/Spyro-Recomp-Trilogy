@@ -83,9 +83,9 @@ All off by default.
 
 **In the app**
 
-| Setup | Building |
-|:---:|:---:|
-| <img src="docs/screenshots/setup.png" alt="Choosing disc images (PAL and NTSC side by side)" width="420"> | <img src="docs/screenshots/building.png" alt="Building the games" width="420"> |
+| Setup | Building | Settings |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/setup.png" alt="Choosing disc images" width="280"> | <img src="docs/screenshots/building.png" alt="Building the games" width="280"> | <img src="docs/screenshots/settings.png" alt="A game's settings next to the library" width="280"> |
 
 **In the game**
 
