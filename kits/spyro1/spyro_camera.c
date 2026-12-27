@@ -39,6 +39,8 @@
  *   SPYRO_CAM_RECENTER_GP    the camera's recentre timer, gp-relative offset
  *   SPYRO_CAM_RECENTER_TICKS what a held button keeps it at
  *   SPYRO_CAM_MODE           the camera setting, bit 0x10 set = passive
+ *   SPYRO_CAM_ROTZ           Spyro's heading the camera turns back behind
+ *   SPYRO_CAM_DELTA          the game's ticks per frame
  *   SPYRO_CAM_PAD_HELD       Spyro's held-buttons word (game bit layout)
  *   SPYRO_CAM_CTRL_FLAGS     Spyro's control flags; bit 0x1000 refuses turning
  *   SPYRO_CAM_BASE           g_Camera
@@ -56,6 +58,14 @@
 #define CAM_LOOK_PITCH   (SPYRO_CAM_BASE + 0xE0u)   /* look mode's own tilt */
 #define CAM_SPRING_ELEV  (SPYRO_CAM_BASE + 0x7Cu)   /* the elevation the spring steps from (m_Sphere) */
 #define CAM_SPRING_OFFSET_ELEV (SPYRO_CAM_BASE + 0x88u) /* its offset elevation */
+#define CAM_SPRING_AZ    (SPYRO_CAM_BASE + 0x78u)   /* the azimuth the spring steps from (m_Sphere) */
+#define CAM_SIM_AZ       (SPYRO_CAM_BASE + 0x90u)   /* m_Simulation azimuth, copied into it on recentre */
+#define CAM_AZ_VEL       (SPYRO_CAM_BASE + 0xA8u)   /* the azimuth spring's velocity */
+
+/* The game's recentre spring (preset 0): per tick
+ * v += (0xC0 * error - 0x30 * v) >> 8, angle += v >> 8. */
+#define SPRING_K 0xC0
+#define SPRING_D 0x30
 
 #define PAD_L2       0x0001u
 #define PAD_R2       0x0002u
@@ -93,6 +103,8 @@ static volatile int s_tilt_speed = SPYRO_CAM_TILT_SPEED;  /* per frame at full d
 static volatile int s_fake_rx = -1, s_fake_ry = -1;   /* testing: stick from "spyro_cam stick" */
 static int s_r3_prev;                        /* R3 held last poll */
 static volatile int s_force_center;          /* R3 asked for a recentre */
+static int s_fast_turn;                      /* R3: still turning back quickly */
+static int s_tilt_vel;                       /* the tilt's recentre spring velocity */
 static int s_tilt;                           /* accumulated tilt, look-mode units */
 static int s_spring_applied;                 /* tilt already in the spring's angles */
 static int s_target_valid;                   /* the target words below are ours */
@@ -205,9 +217,27 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
      * alone. A held button refills the timer, so it is kept at 0 until the
      * stick, a shoulder or Spyro moves again; hold-camera waits meanwhile. */
     const int r3 = (held & PAD_R3) != 0;
-    if (r3 && !s_r3_prev && !(held & PAD_SELECT) && !flags_refuse) s_force_center = 1;
+    if (r3 && !s_r3_prev && !(held & PAD_SELECT) && !flags_refuse) s_force_center = s_fast_turn = 1;
     s_r3_prev = r3;
-    if (stick_active || moving || (held & (PAD_L2 | PAD_R2)) || flags_refuse) s_force_center = 0;
+    if (stick_active || moving || (held & (PAD_L2 | PAD_R2)) || flags_refuse) s_force_center = s_fast_turn = 0;
+    /* The game's own turn back takes a second or two; after R3 the camera
+     * turns the rest of the way itself, a quarter of the way each frame
+     * (about a third of a second), into the angle the game's check calls
+     * behind Spyro: simulation azimuth = 0x800 - his heading. */
+    if (s_fast_turn) {
+        const int sim = (int)(cpu->read_word(CAM_SIM_AZ) & 0xFFFu);
+        const int target = (int)((0x800u - cpu->read_word(SPYRO_CAM_ROTZ)) & 0xFFFu);
+        int err = (target - sim) & 0xFFF;
+        if (err >= 0x800) err -= 0x1000;
+        int step = err / 4;
+        if (err > 0 && step < 0x10) step = err < 0x10 ? err : 0x10;
+        if (err < 0 && step > -0x10) step = err > -0x10 ? err : -0x10;
+        const uint32_t az = (uint32_t)(sim + step) & 0xFFFu;
+        cpu->write_word(CAM_SIM_AZ, az);
+        cpu->write_word(CAM_SPRING_AZ, az);
+        cpu->write_word(CAM_AZ_VEL, 0u);
+        if (err == step) s_fast_turn = 0;
+    }
     if (s_force_center)
         cpu->write_word(timer_addr, 0u);
     else if (stick_active && !flags_refuse)
@@ -225,15 +255,28 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
     /* Tilt: accumulate, release while Spyro moves with the stick at rest or
      * when the game recentres. */
     if (sy != 0 && !flags_refuse && !looking) {
+        s_tilt_vel = 0;
         s_tilt += (s_invert_y ? sy : -sy) * s_tilt_speed / 127;   /* stick up (raw < 128) looks up */
         if (s_tilt > TILT_UP) s_tilt = TILT_UP;
         if (s_tilt < TILT_DOWN) s_tilt = TILT_DOWN;
     } else if (s_tilt != 0) {
-        if (recentring || moving) {
-            /* Slows down towards the end like the game's own turn back. */
-            int step = (s_tilt < 0 ? -s_tilt : s_tilt) / 8;
-            if (step < 6) step = 6;
-            s_tilt = s_tilt > step ? s_tilt - step : (s_tilt < -step ? s_tilt + step : 0);
+        if (s_force_center) {
+            /* R3: as quick as the turn above. */
+            int step = s_tilt / 4;
+            if (step < 0x10) step = 0x10;
+            s_tilt = s_tilt > step ? s_tilt - step : 0;
+            s_tilt_vel = 0;
+        } else if (recentring || moving) {
+            /* The same spring the game turns back with, so both axes move
+             * alike: quick at first, slowing down at the end. */
+            int ticks = (int)cpu->read_word(SPYRO_CAM_DELTA);
+            if (ticks < 1 || ticks > 4) ticks = 2;
+            while (ticks-- > 0 && s_tilt > 0) {
+                s_tilt_vel += (SPRING_K * -s_tilt - SPRING_D * s_tilt_vel) >> 8;
+                s_tilt += s_tilt_vel >> 8;
+                if (s_tilt_vel > -0x100 && s_tilt < 8) s_tilt = 0;   /* settled */
+            }
+            if (s_tilt <= 0) { s_tilt = 0; s_tilt_vel = 0; }
             /* A standing camera holds its angles; keep it awake so it lands
              * exactly where the tilt ends instead of stopping short. */
             if (!(held & (PAD_L2 | PAD_R2)) && sx == 0)
@@ -258,6 +301,7 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
      * top of angles that no longer hold it. */
     if (looking || flags_refuse) {
         s_tilt = 0;
+        s_tilt_vel = 0;
         s_spring_applied = 0;
         s_target_valid = 0;
         return;
