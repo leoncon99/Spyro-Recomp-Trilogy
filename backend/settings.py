@@ -87,6 +87,30 @@ SCHEMA += [
      "label": "Greater draw distance", "group": "graphics",
      "help": "Objects such as gems and enemies, and in Spyro 1 also the textured, detailed scenery, "
              "reach further into the distance. Off keeps the original distances."},
+    # Right-stick camera (kits/common/spyro_camera.c): on where the kit ships it.
+    # Its sub-settings are options of the same mod feature ("@modopt", stored
+    # in the feature's values in mods/state.toml) and show under it while on.
+    {"id": "stick_camera", "section": "@mod", "mod": ("spyro.stick-camera", "stick-camera"),
+     "games": ("spyro1",), "regions": ("PAL", "NTSC"), "kind": "bool", "default": False,
+     "label": "Right-stick camera", "group": "camera",
+     "help": "The right stick turns the camera around Spyro; pushing it up tilts the camera to look down on him, pressing it in (R3) recentres the camera. L2 and R2 still work."},
+    {"id": "stick_camera_invert_x", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
+     "option": "invert_x", "parent": "stick_camera",
+     "games": ("spyro1",), "regions": ("PAL", "NTSC"), "kind": "bool", "default": False,
+     "label": "Invert left/right", "group": "camera", "help": "Pushing right turns the camera to the left."},
+    {"id": "stick_camera_invert_y", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
+     "option": "invert_y", "parent": "stick_camera",
+     "games": ("spyro1",), "regions": ("PAL", "NTSC"), "kind": "bool", "default": False,
+     "label": "Invert up/down", "group": "camera", "help": "Pulling the stick down tilts the camera instead of pushing it up."},
+    {"id": "camera_hold", "section": "@mod", "mod": ("spyro.stick-camera", "hold-camera"),
+     "games": ("spyro1",), "regions": ("PAL", "NTSC"), "kind": "bool", "default": False,
+     "label": "Don't recentre while standing", "group": "camera",
+     "help": "While Spyro stands, the camera stays where L2/R2 or the stick put it. It only turns back behind him once he moves. Works with the game's camera set to Passive."},
+    {"id": "stick_camera_deadzone", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
+     "option": "deadzone", "parent": "stick_camera",
+     "games": ("spyro1",), "regions": ("PAL", "NTSC"), "kind": "int", "min": 5, "max": 50, "step": 5, "default": 25,
+     "label": "Dead zone (%)", "group": "camera",
+     "help": "How far the stick has to move before the camera turns. Raise it if the camera drifts on its own."},
 ]
 # Replays: PSXRecomp records every session as a .psxrpl file and says so on
 # start. The app can not play them, so they are off unless switched on.
@@ -108,6 +132,7 @@ _ORDER = ["fullscreen", "vsync", "show_fps",
           "antialiasing_mode", "dithering", "pgxp",
           "crt_filter", "scanlines",
           "volume",
+          "stick_camera", "stick_camera_invert_x", "stick_camera_invert_y", "stick_camera_deadzone", "camera_hold",
           "rewind", "record_replays"]
 SCHEMA.sort(key=lambda s: _ORDER.index(s["id"]))
 SCHEMA_BY_ID = {s["id"]: s for s in SCHEMA}
@@ -159,6 +184,50 @@ def _mod_set(game: Game, s: dict, on: bool) -> None:
         t = tomlkit.table()
         t["package_id"], t["id"], t["enabled"] = pkg, feat, on
         feats.append(t)
+    p = _mods_path(game)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(tomlkit.dumps(doc), encoding="utf-8")
+    tmp.replace(p)
+
+
+def _modopt_get(game: Game, s: dict) -> Any:
+    pkg, feat = s["mod"]
+    for f in _mods_load(game).get("feature", []):
+        if f.get("package_id") == pkg and f.get("id") == feat:
+            vals = f.get("values", {})
+            if hasattr(vals, "get") and s["option"] in vals:
+                v = _plain(vals[s["option"]])
+                if s["kind"] == "bool":
+                    return str(v).lower() == "true"
+                if s["kind"] == "int":
+                    try:
+                        return max(s["min"], min(s["max"], int(v)))
+                    except (TypeError, ValueError):
+                        return s["default"]
+                return v
+    return s["default"]
+
+
+def _modopt_set(game: Game, s: dict, value: Any) -> None:
+    """An option of a mod feature: [[feature]] values = { option = value }."""
+    pkg, feat = s["mod"]
+    doc = _mods_load(game)
+    feats = doc.get("feature")
+    if feats is None:
+        feats = tomlkit.aot()
+        doc["feature"] = feats
+    for f in feats:
+        if f.get("package_id") == pkg and f.get("id") == feat:
+            break
+    else:
+        f = tomlkit.table()
+        f["package_id"], f["id"] = pkg, feat
+        f["enabled"] = bool(SCHEMA_BY_ID[s["parent"]]["default"])
+        feats.append(f)
+    if "values" not in f:
+        f["values"] = tomlkit.inline_table()
+    f["values"][s["option"]] = value
     p = _mods_path(game)
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".tmp")
@@ -252,6 +321,9 @@ def get_all(game: Game) -> dict[str, Any]:
         if s["section"] == "@mod":
             out[s["id"]] = _mod_get(game, s)
             continue
+        if s["section"] == "@modopt":
+            out[s["id"]] = _modopt_get(game, s)
+            continue
         if s["section"] == "@app":
             out[s["id"]] = app_value(game, s["id"])
             continue
@@ -270,6 +342,10 @@ def set_value(game: Game, setting_id: str, value: Any) -> dict[str, Any]:
         if _offered(s, game):
             _mod_set(game, s, value)
         return get_all(game)
+    if s["section"] == "@modopt":
+        if _offered(s, game):
+            _modopt_set(game, s, value)
+        return get_all(game)
     if s["section"] == "@app":
         _app_set(game, s["id"], value)
         return get_all(game)
@@ -287,6 +363,8 @@ def reset(game: Game) -> dict[str, Any]:
     for s in SCHEMA:
         if s["section"] == "@mod" and _offered(s, game):
             _mod_set(game, s, s["default"])
+        if s["section"] == "@modopt" and _offered(s, game):
+            _modopt_set(game, s, s["default"])
         if s["section"] == "@app":
             _app_set(game, s["id"], s["default"])
     doc = _load(game)
@@ -309,7 +387,7 @@ def ensure_defaults(game: Game, cue: str | None, force: bool = False) -> None:
         if sec not in doc:
             doc[sec] = tomlkit.table()
     for s in SCHEMA:
-        if s["section"] in ("@mod", "@app"):
+        if s["section"] in ("@mod", "@modopt", "@app"):
             continue
         default = s.get("existing_default", s["default"]) if existing else s["default"]
         for k in (s["key"] if isinstance(s["key"], list) else [s["key"]]):

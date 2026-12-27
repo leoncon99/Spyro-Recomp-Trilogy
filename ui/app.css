@@ -304,11 +304,23 @@ main { flex: 1; min-height: 0; display: flex; }
 .sheet-gem { width: 46px; height: 42px; }
 .sheet-head h2 { margin: 0; font: 700 22px/1.15 var(--display); }
 .sheet-content { flex: 1; overflow: auto; padding: 0 24px 12px; }
-.sheet-content h3 { font: 600 15px/1 var(--display); color: var(--g1); margin: 22px 0 10px; }
-.setting { padding: 12px 0; border-top: 1px solid rgba(255,255,255,.07); }
-.setting-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sheet-content h3 { font: 600 15px/1 var(--display); color: var(--g1); margin: 18px 0 6px; }
+.setting { padding: 7px 0; border-top: 1px solid rgba(255,255,255,.07); }
+.setting-top { display: flex; align-items: center; gap: 8px; min-height: 38px; }
+.setting-top .grow { flex: 1; }
 .setting label, .setting .lbl { font-weight: 700; }
-.setting .help { font-size: 13.5px; color: var(--mist); margin: 4px 0 0; }
+.setting .help { font-size: 13.5px; color: var(--mist); margin: 2px 0 4px; }
+.setting.sub { border-top: none; padding: 2px 0 2px 22px; position: relative; }
+.setting.sub::before { content: ""; position: absolute; left: 7px; top: 0; bottom: 50%; width: 9px;
+  border-left: 2px solid rgba(255,255,255,.16); border-bottom: 2px solid rgba(255,255,255,.16); border-bottom-left-radius: 6px; }
+.setting.sub label { font-weight: 600; color: var(--mist); }
+.setting.sub .toggle { transform: scale(.86); transform-origin: right center; }
+.help-btn { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(255,255,255,.22);
+  background: none; color: var(--mist); font: 700 12px/1 var(--body, inherit); cursor: pointer; padding: 0; opacity: 0;
+  transition: opacity .15s; }
+/* Keyboard/controller focus shows it, a mouse-changed control does not. */
+.setting:hover .help-btn, .setting:has(:focus-visible) .help-btn, .setting.help-open .help-btn { opacity: 1; }
+.set-hint { margin: 0; min-height: 2.8em; font-size: 13.5px; line-height: 1.4; color: var(--mist); }
 .setting select {
   appearance: none; color: var(--text); cursor: pointer; background: rgba(0,0,0,.3) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23b9aee0' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center;
   border: 1px solid rgba(255,255,255,.15); border-radius: var(--r-sm); padding: 8px 34px 8px 12px; max-width: 230px;

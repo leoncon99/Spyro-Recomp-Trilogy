@@ -55,7 +55,7 @@ psxrecomp_add_game_runtime(psx-runtime
     GEN_MARKER "generated/SCES_014.38_dispatch.c"
     GEN_FULL_GLOB "generated/SCES_014.38_full_*.c"
     CODEGEN_SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/codegen_setup.c"
-    EXTRAS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/spyro_widescreen.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_drawdist.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_crop.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu_ui.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_savestate_ui.cpp"
+    EXTRAS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/spyro_widescreen.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_drawdist.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_camera.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_crop.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu_ui.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_savestate_ui.cpp"
 )
 
 # Which game the in-game menu belongs to (title, gem colours).
@@ -67,6 +67,11 @@ set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_widescreen.c"
 # renderers: regular and shiny (t4) and the plain one most objects use (a0).
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_drawdist.c"
     PROPERTIES COMPILE_DEFINITIONS "SPYRO_DD_LOD_HOOKS=0x8002A9ECu,0x8002B254u,0x8002B7ECu;SPYRO_DD_LOD_WORDS=0x3C028007u,0x001291C2u,0x8C330018u;SPYRO_DD_LOD_REGS=22,19,21;SPYRO_DD_MOBY_HOOKS=0x8002424Cu,0x800259F8u,0x80027B7Cu;SPYRO_DD_MOBY_WORDS=0x8FA20010u,0x8FA20010u,0x8FC20010u;SPYRO_DD_MOBY_REGS=12,12,4")
+
+# Right-stick camera: the shoulder poll (after it zeroed the manual yaw at
+# gp+0xAAC, PAL L2/R2 speed 0x4CD); the recentre timer at gp+0xA1C (0x4B).
+set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_camera.c"
+    PROPERTIES COMPILE_DEFINITIONS "SPYRO_CAM_POLL_HOOK=0x8003B1B0u;SPYRO_CAM_POLL_WORD=0x30421000u;SPYRO_CAM_YAW_GP=0xAACu;SPYRO_CAM_YAW_MAX=0x4CD;SPYRO_CAM_RECENTER_GP=0xA1Cu;SPYRO_CAM_RECENTER_TICKS=0x4Bu;SPYRO_CAM_MODE=0x8007C1E8u;SPYRO_CAM_ROTZ=0x8007F504u;SPYRO_CAM_DELTA=0x8007BF94u;SPYRO_CAM_PAD_HELD=0x8007DD10u;SPYRO_CAM_CTRL_FLAGS=0x8007F5DCu;SPYRO_CAM_BASE=0x8007D760u")
 
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_crop.c"
     PROPERTIES COMPILE_DEFINITIONS "SPYRO_CROP_ROWS=0")

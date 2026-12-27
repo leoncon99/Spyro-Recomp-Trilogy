@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-18"
+PATCH_LEVEL = "spyro-patches-19"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -1293,6 +1293,42 @@ PATCHES += [
         {"assist.rewind", 103},        /* Spyro Recomp Trilogy: rewind */'''),
 ]
 
+
+
+# Level 19: the right-stick camera rows in the in-game menu (Camera, before
+# Assists, as in the app). Sessions 105-109 are answered by the game
+# (spyro_menu.cpp): the camera and "Don't recentre while standing" switch mod
+# features (quick restart), invert and dead zone change the stick camera's
+# options live. The rows show only where the kit ships spyro.stick-camera,
+# the stick camera's own options only while it is switched on.
+PATCHES += [
+    (_PSXPROV, '''    {"assist.rewind", "Assists", "Rewind",
+''',
+     '''    {"camera.stick", "Camera", "Right-stick camera",
+     "The right stick turns the camera around Spyro, pushing it up looks down on him, R3 recentres it. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"camera.invert_x", "Camera", "Invert left/right",
+     "Pushing right turns the camera to the left.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"camera.invert_y", "Camera", "Invert up/down",
+     "Pulling the stick down tilts the camera instead of pushing it up.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"camera.deadzone", "Camera", "Dead zone (%)",
+     "How far the stick has to move before the camera turns.",
+     RECOMP_RUNTIME_UI_INT, 5, 50, 5, nullptr, 0, nullptr},
+    {"camera.hold", "Camera", "Don't recentre while standing",
+     "While Spyro stands, the camera stays where you put it. Works with the game's camera set to Passive. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"assist.rewind", "Assists", "Rewind",
+'''),
+    (_PSXPROV, '''        {"assist.rewind", 103},        /* Spyro Recomp Trilogy: rewind */''',
+     '''        {"camera.stick", 105},         /* answered by the game (Spyro Recomp Trilogy) */
+        {"camera.invert_x", 106},
+        {"camera.invert_y", 107},
+        {"camera.deadzone", 108},
+        {"camera.hold", 109},
+        {"assist.rewind", 103},        /* Spyro Recomp Trilogy: rewind */'''),
+]
 
 def apply(root: Path) -> None:
     """Apply all patches under the framework root (idempotent).
