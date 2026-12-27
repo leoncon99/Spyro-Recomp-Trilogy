@@ -493,6 +493,8 @@ std::string option_get(const char *pkg, const char *feat, const char *opt, const
     size_t v = k + key.size();
     size_t eol = values.find('\n', v);
     std::string val = values.substr(v, eol == std::string::npos ? std::string::npos : eol - v);
+    /* The app writes state.toml with Windows line ends on Windows. */
+    while (!val.empty() && (val.back() == '\r' || val.back() == ' ' || val.back() == '\t')) val.pop_back();
     if (val.size() >= 2 && val.front() == '"' && val.back() == '"') val = val.substr(1, val.size() - 2);
     return val;
 }
