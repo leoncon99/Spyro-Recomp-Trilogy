@@ -15,7 +15,7 @@ game_id = "*"
 [[feature]]
 id = "stick-camera"
 name = "Right-stick camera"
-description = "The right stick turns the camera around Spyro. L2 and R2 still work."
+description = "The right stick turns the camera around Spyro; pressing it in (R3) recentres it. L2 and R2 still work."
 group = "Enhancements"
 default_enabled = false
 

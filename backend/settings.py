@@ -93,7 +93,7 @@ SCHEMA += [
     {"id": "stick_camera", "section": "@mod", "mod": ("spyro.stick-camera", "stick-camera"),
      "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
      "label": "Right-stick camera", "group": "camera",
-     "help": "The right stick turns the camera around Spyro; pushing it up tilts the camera to look down on him. L2 and R2 still work."},
+     "help": "The right stick turns the camera around Spyro; pushing it up tilts the camera to look down on him, pressing it in (R3) recentres the camera. L2 and R2 still work."},
     {"id": "stick_camera_invert_x", "section": "@modopt", "mod": ("spyro.stick-camera", "stick-camera"),
      "option": "invert_x", "parent": "stick_camera",
      "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,

@@ -60,6 +60,8 @@
 #define PAD_L2       0x0001u
 #define PAD_R2       0x0002u
 #define PAD_TRIANGLE 0x0010u
+#define PAD_SELECT   0x0100u
+#define PAD_R3       0x0400u
 #define PAD_DPAD     0xF000u
 #define CTRL_NO_TURN 0x1000u
 
@@ -89,6 +91,8 @@ static volatile int s_deadzone = 32;         /* of 127 (option "deadzone" in %, 
 static volatile int s_tilt_speed = SPYRO_CAM_TILT_SPEED;  /* per frame at full deflection */
 
 static volatile int s_fake_rx = -1, s_fake_ry = -1;   /* testing: stick from "spyro_cam stick" */
+static int s_r3_prev;                        /* R3 held last poll */
+static volatile int s_force_center;          /* R3 asked for a recentre */
 static int s_tilt;                           /* accumulated tilt, look-mode units */
 static int s_spring_applied;                 /* tilt already in the spring's angles */
 static int s_target_valid;                   /* the target words below are ours */
@@ -195,7 +199,18 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
     const int stick_active = sx != 0 || sy != 0;
     const int moving = (held & PAD_DPAD) != 0 || stick_axis(sticks[0]) != 0 || stick_axis(sticks[1]) != 0;
     const uint32_t timer_addr = cpu->gpr[28] + SPYRO_CAM_RECENTER_GP;
-    if (stick_active && !flags_refuse)
+    /* R3 (unused by the game) recentres on demand: the timer is set to 0 as
+     * if it had run out, so the game turns back the way it always does,
+     * small angles included. Select + R3 is the rewind strip and left
+     * alone. A held button refills the timer, so it is kept at 0 until the
+     * stick, a shoulder or Spyro moves again; hold-camera waits meanwhile. */
+    const int r3 = (held & PAD_R3) != 0;
+    if (r3 && !s_r3_prev && !(held & PAD_SELECT) && !flags_refuse) s_force_center = 1;
+    s_r3_prev = r3;
+    if (stick_active || moving || (held & (PAD_L2 | PAD_R2)) || flags_refuse) s_force_center = 0;
+    if (s_force_center)
+        cpu->write_word(timer_addr, 0u);
+    else if (stick_active && !flags_refuse)
         cpu->write_word(timer_addr, SPYRO_CAM_RECENTER_TICKS);
     /* The game only runs its timer down while its angles are clearly off
      * behind Spyro (as in the original, small changes stay); the tilt goes
@@ -205,7 +220,7 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
      * stick alike, so the tilt goes back as soon as the stick is let go. */
     const int active_cam = (cpu->read_word(SPYRO_CAM_MODE) & 0x10u) == 0;
     const int recentring = !stick_active &&
-        (active_cam || cpu->read_word(timer_addr) == 0);
+        (active_cam || s_force_center || cpu->read_word(timer_addr) == 0);
 
     /* Tilt: accumulate, release while Spyro moves with the stick at rest or
      * when the game recentres. */
@@ -271,7 +286,7 @@ static void cam_hold(struct CPUState* cpu, uint32_t address) {
     (void)psx_mod_read_local_pad_sticks(0, sticks);
     const uint32_t held = cpu->read_word(SPYRO_CAM_PAD_HELD);
     const int moving = (held & PAD_DPAD) != 0 || stick_axis(sticks[0]) != 0 || stick_axis(sticks[1]) != 0;
-    if (!moving && !(cpu->read_word(SPYRO_CAM_CTRL_FLAGS) & CTRL_NO_TURN))
+    if (!moving && !s_force_center && !(cpu->read_word(SPYRO_CAM_CTRL_FLAGS) & CTRL_NO_TURN))
         cpu->write_word(cpu->gpr[28] + SPYRO_CAM_RECENTER_GP, SPYRO_CAM_RECENTER_TICKS);
 }
 
