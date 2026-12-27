@@ -219,7 +219,10 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
     const int r3 = (held & PAD_R3) != 0;
     if (r3 && !s_r3_prev && !(held & PAD_SELECT) && !flags_refuse) s_force_center = s_fast_turn = 1;
     s_r3_prev = r3;
-    if (stick_active || moving || (held & (PAD_L2 | PAD_R2)) || flags_refuse) s_force_center = s_fast_turn = 0;
+    /* Running ends the standing recentre (the game takes over again), not
+     * the quick turn: that follows Spyro's heading each frame. */
+    if (stick_active || (held & (PAD_L2 | PAD_R2)) || flags_refuse) s_force_center = s_fast_turn = 0;
+    if (moving) s_force_center = 0;
     /* The game's own turn back takes a second or two; after R3 the camera
      * turns the rest of the way itself, a quarter of the way each frame
      * (about a third of a second), into the angle the game's check calls
@@ -260,7 +263,7 @@ static void cam_poll(struct CPUState* cpu, uint32_t address) {
         if (s_tilt > TILT_UP) s_tilt = TILT_UP;
         if (s_tilt < TILT_DOWN) s_tilt = TILT_DOWN;
     } else if (s_tilt != 0) {
-        if (s_force_center) {
+        if (s_force_center || s_fast_turn) {
             /* R3: as quick as the turn above. */
             int step = s_tilt / 4;
             if (step < 0x10) step = 0x10;
