@@ -192,8 +192,7 @@ Esc / ○ closes.
   This stops once you have visited the levels.
 - **Frame rate:** the games run their original logic, so they run at the
   original rate – 30 fps (NTSC) or 25 fps (PAL) – at any resolution.
-- **Not included (yet):** 60 fps and a free camera on the right stick.
-  These are ideas for later, without a date.
+- **Not included (yet):** 60 fps. It's an idea for later, without a date.
 
 ## Packaging it yourself (Windows)
 
@@ -226,7 +225,9 @@ powershell -ExecutionPolicy Bypass -File .\package.ps1 -RunOnly  # run directly
   it must not be used commercially.
 - recomp-ui: MIT licence.
 - The right-stick camera follows the approach of
-  [psx-spyro](https://github.com/SomeoneIsWorking/psx-spyro) (MIT licence).
+  [psx-spyro](https://github.com/SomeoneIsWorking/psx-spyro) (MIT licence);
+  for Spyro 2 and 3 it also relies on the
+  [spyro-2 decompilation](https://github.com/SomeoneIsWorking/spyro-2) (CC0).
 - Fonts: Fredoka and Atkinson Hyperlegible, SIL Open Font License 1.1
   (licence texts in `ui/fonts/` and `kits/*/assets/spyro/`).
 - Unofficial fan project, not affiliated with Sony Interactive Entertainment,
