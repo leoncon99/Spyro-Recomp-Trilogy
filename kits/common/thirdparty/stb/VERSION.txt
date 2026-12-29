@@ -1,0 +1,1 @@
+stb_image v2.34 (public domain / MIT), https://github.com/nothings/stb (commit 2186693)

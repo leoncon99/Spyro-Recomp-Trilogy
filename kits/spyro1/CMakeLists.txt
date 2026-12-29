@@ -58,17 +58,18 @@ psxrecomp_add_game_runtime(psx-runtime
     EXTRAS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/spyro_widescreen.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_drawdist.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_camera.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_crop.c" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_menu_ui.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_savestate_ui.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/spyro_ra.cpp"
 )
 
-# RetroAchievements (spyro_ra.cpp): rcheevos (MIT), which the app copies from
-# kits/common/rcheevos next to this file. HTTP: WinHTTP on Windows, the
+# RetroAchievements (spyro_ra.cpp): rcheevos (MIT) and stb_image, which the
+# app copies from kits/common/thirdparty next to this file. HTTP: WinHTTP on Windows, the
 # system's libcurl (loaded at run time) elsewhere.
 file(GLOB SPYRO_RC_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/rcheevos/src/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/rcheevos/src/rapi/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/rcheevos/src/rcheevos/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/rcheevos/src/rhash/md5.c")
+    "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/rcheevos/src/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/rcheevos/src/rapi/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/rcheevos/src/rcheevos/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/rcheevos/src/rhash/md5.c")
 add_library(spyro_rcheevos STATIC ${SPYRO_RC_SOURCES})
-target_include_directories(spyro_rcheevos PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/rcheevos/include")
+target_include_directories(spyro_rcheevos PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/rcheevos/include")
 target_link_libraries(psx-runtime PRIVATE spyro_rcheevos)
+target_include_directories(psx-runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/stb")
 if(WIN32)
     target_link_libraries(psx-runtime PRIVATE winhttp)
 else()

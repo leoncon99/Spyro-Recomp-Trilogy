@@ -20,12 +20,25 @@
  *   - a loaded save state or rewind resets the achievement runtime, so a
  *     jump in memory cannot unlock anything by itself.
  *
- * Unlocks and the sign-in show as on-screen messages and are written to the
- * log file.
+ * Unlocks and the sign-in show as a card at the top right of the window, the
+ * achievement's (or the game's) picture beside its title, one after another;
+ * the runtime's own messages stay at the top left. The card is painted by
+ * spyro_savestate_ui.cpp and drawn through the runtime's HUD hook (OpenGL,
+ * which every Spyro kit uses). Everything is also written to the log file.
  */
 #include "mod_plugins.h"
+#include "host_overlay.h"
 
 #include "rc_client.h"
+
+#define STBI_ONLY_PNG
+#define STBI_NO_STDIO
+#define STB_IMAGE_STATIC
+#define STB_IMAGE_IMPLEMENTATION
+#include "stb_image.h"
+
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_opengl.h>
 
 #include <atomic>
 #include <chrono>
@@ -35,9 +48,12 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -48,7 +64,9 @@
 #endif
 
 extern "C" int psx_peek_word(uint32_t addr, uint32_t *out);     // psx_memory.h
-extern "C" void host_osd_push(const char *msg, int duration_ms);  // host_osd.h
+extern "C" const uint32_t *spyro_notice_paint(const char *kicker, const char *title, const char *line,
+                                              const uint32_t *icon, int icon_w, int icon_h, float scale,
+                                              int *out_w, int *out_h);   // spyro_savestate_ui.cpp
 
 namespace {
 
@@ -249,8 +267,7 @@ HttpResult http_post(const std::string &url, const std::string &post, const std:
 /* One worker thread runs the server calls in order. */
 struct Job {
     std::string url, post, content_type;
-    rc_client_server_callback_t callback;
-    void *callback_data;
+    std::function<void(const HttpResult &)> done;
 };
 /* Never destroyed: the worker still waits on them while the game exits. */
 struct Jobs {
@@ -273,23 +290,11 @@ void worker_main() {
             job = std::move(q.queue.front());
             q.queue.pop_front();
         }
-        const HttpResult r = http_post(job.url, job.post, job.content_type);
-        rc_api_server_response_t response = {};
-        response.body = r.body.data();
-        response.body_length = r.body.size();
-        response.http_status_code = r.status;
-        job.callback(&response, job.callback_data);
+        job.done(http_post(job.url, job.post, job.content_type));
     }
 }
 
-void server_call(const rc_api_request_t *request, rc_client_server_callback_t callback, void *callback_data,
-                 rc_client_t *) {
-    Job job;
-    job.url = request->url ? request->url : "";
-    job.post = request->post_data ? request->post_data : "";
-    job.content_type = request->content_type ? request->content_type : "";
-    job.callback = callback;
-    job.callback_data = callback_data;
+void queue_job(Job job) {
     Jobs &q = jobs();
     {
         std::lock_guard<std::mutex> lock(q.mutex);
@@ -298,52 +303,356 @@ void server_call(const rc_api_request_t *request, rc_client_server_callback_t ca
     q.cv.notify_one();
 }
 
-/* ------------------------------------------------------------------ events */
-
-/* Server replies arrive on the worker thread; the on-screen messages are
- * shown from the emulation thread (the next VBlank). */
-std::mutex g_osd_mutex;
-std::deque<std::pair<std::string, int>> g_osd_queue;
-
-void osd(const std::string &text, int ms) {
-    log_line("%s", text.c_str());
-    std::lock_guard<std::mutex> lock(g_osd_mutex);
-    g_osd_queue.emplace_back(text, ms);
+void server_call(const rc_api_request_t *request, rc_client_server_callback_t callback, void *callback_data,
+                 rc_client_t *) {
+    Job job;
+    job.url = request->url ? request->url : "";
+    job.post = request->post_data ? request->post_data : "";
+    job.content_type = request->content_type ? request->content_type : "";
+    job.done = [callback, callback_data](const HttpResult &r) {
+        rc_api_server_response_t response = {};
+        response.body = r.body.data();
+        response.body_length = r.body.size();
+        response.http_status_code = r.status;
+        callback(&response, callback_data);
+    };
+    queue_job(std::move(job));
 }
 
-/* The screen has one message slot. The game shows its own notices right
- * after start (such as the rewind one), so ours begin a few seconds in, and
- * each waits until the one before it has gone. */
-using Clock = std::chrono::steady_clock;
-Clock::time_point g_osd_free;      // when the slot is ours again
+/* ------------------------------------------------------------------ cards */
 
-void osd_flush() {
-    const Clock::time_point now = Clock::now();
-    if (g_osd_free == Clock::time_point()) g_osd_free = now + std::chrono::seconds(4);
-    if (now < g_osd_free) return;
-    std::pair<std::string, int> next;
+bool german() {
+    const char *l = std::getenv("SPYRO_LANG");
+    return l && std::strncmp(l, "de", 2) == 0;
+}
+const char *tr(const char *en, const char *de) { return german() ? de : en; }
+
+struct Notice {
+    std::string kicker, title, line, icon_url;
+    std::vector<uint32_t> icon;          // ARGB, once downloaded
+    int icon_w = 0, icon_h = 0;
+    bool icon_done = false;               // downloaded, failed or none
+};
+
+std::mutex g_nt_mutex;                    // the queue and the icons
+std::deque<std::shared_ptr<Notice>> g_nt_queue;
+
+/* The picture comes from RetroAchievements' media server, in the worker. */
+void fetch_icon(const std::shared_ptr<Notice> &n) {
+    Job job;
+    job.url = n->icon_url;
+    job.done = [n](const HttpResult &r) {
+        int w = 0, h = 0, comp = 0;
+        unsigned char *rgba = nullptr;
+        if (r.status == 200 && !r.body.empty())
+            rgba = stbi_load_from_memory((const stbi_uc *)r.body.data(), (int)r.body.size(), &w, &h, &comp, 4);
+        std::lock_guard<std::mutex> lock(g_nt_mutex);
+        if (rgba && w > 0 && h > 0 && w <= 512 && h <= 512) {
+            n->icon.resize((size_t)w * h);
+            for (size_t i = 0; i < n->icon.size(); ++i) {
+                const unsigned char *p = rgba + i * 4;
+                n->icon[i] = ((uint32_t)p[3] << 24) | ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
+            }
+            n->icon_w = w;
+            n->icon_h = h;
+        } else {
+            log_line("No picture from %s (HTTP %d)", n->icon_url.c_str(), r.status);
+        }
+        n->icon_done = true;
+        if (rgba) stbi_image_free(rgba);
+    };
+    queue_job(std::move(job));
+}
+
+void notice(const std::string &kicker, const std::string &title, const std::string &line,
+            const char *icon_url) {
+    log_line("%s: %s%s%s", kicker.c_str(), title.c_str(), line.empty() ? "" : " - ", line.c_str());
+    auto n = std::make_shared<Notice>();
+    n->kicker = kicker;
+    n->title = title;
+    n->line = line;
+    n->icon_url = icon_url ? icon_url : "";
+    n->icon_done = n->icon_url.empty();
     {
-        std::lock_guard<std::mutex> lock(g_osd_mutex);
-        if (g_osd_queue.empty()) return;
-        next = g_osd_queue.front();
-        g_osd_queue.pop_front();
+        std::lock_guard<std::mutex> lock(g_nt_mutex);
+        g_nt_queue.push_back(n);
     }
-    host_osd_push(next.first.c_str(), next.second);
-    g_osd_free = now + std::chrono::milliseconds(next.second + 300);
+    if (!n->icon_url.empty()) fetch_icon(n);
 }
 
+/* ------------------------------------------------------------------ drawing
+ * One card at a time at the top right: it slides in, stays five seconds and
+ * slides out; the next waits for its picture up to two seconds. Drawn in the
+ * runtime's HUD hook (render thread, OpenGL 3.3 core, window framebuffer
+ * bound); every GL state it touches is put back. */
+using Clock = std::chrono::steady_clock;
+constexpr float kSlide = 0.25f, kHold = 5.0f, kIconWait = 2.0f;
+
+struct Gl {
+    bool tried = false, ok = false;
+    GLuint prog = 0, vao = 0, vbo = 0, tex = 0;
+    GLint u_screen = -1, u_alpha = -1, u_tex = -1;
+} g_gl;
+
+#define GLFN(type, name) type name = nullptr;
+struct GlFns {
+    GLFN(decltype(&glGetIntegerv), GetIntegerv)
+    GLFN(decltype(&glIsEnabled), IsEnabled)
+    GLFN(decltype(&glEnable), Enable)
+    GLFN(decltype(&glDisable), Disable)
+    GLFN(decltype(&glViewport), Viewport)
+    GLFN(decltype(&glGenTextures), GenTextures)
+    GLFN(decltype(&glBindTexture), BindTexture)
+    GLFN(decltype(&glTexParameteri), TexParameteri)
+    GLFN(decltype(&glTexImage2D), TexImage2D)
+    GLFN(decltype(&glPixelStorei), PixelStorei)
+    GLFN(decltype(&glDrawArrays), DrawArrays)
+    GLFN(PFNGLACTIVETEXTUREPROC, ActiveTexture)
+    GLFN(PFNGLBLENDFUNCSEPARATEPROC, BlendFuncSeparate)
+    GLFN(PFNGLBLENDEQUATIONSEPARATEPROC, BlendEquationSeparate)
+    GLFN(PFNGLCREATESHADERPROC, CreateShader)
+    GLFN(PFNGLSHADERSOURCEPROC, ShaderSource)
+    GLFN(PFNGLCOMPILESHADERPROC, CompileShader)
+    GLFN(PFNGLGETSHADERIVPROC, GetShaderiv)
+    GLFN(PFNGLCREATEPROGRAMPROC, CreateProgram)
+    GLFN(PFNGLATTACHSHADERPROC, AttachShader)
+    GLFN(PFNGLLINKPROGRAMPROC, LinkProgram)
+    GLFN(PFNGLGETPROGRAMIVPROC, GetProgramiv)
+    GLFN(PFNGLDELETESHADERPROC, DeleteShader)
+    GLFN(PFNGLUSEPROGRAMPROC, UseProgram)
+    GLFN(PFNGLGETUNIFORMLOCATIONPROC, GetUniformLocation)
+    GLFN(PFNGLUNIFORM2FPROC, Uniform2f)
+    GLFN(PFNGLUNIFORM1FPROC, Uniform1f)
+    GLFN(PFNGLUNIFORM1IPROC, Uniform1i)
+    GLFN(PFNGLGENVERTEXARRAYSPROC, GenVertexArrays)
+    GLFN(PFNGLBINDVERTEXARRAYPROC, BindVertexArray)
+    GLFN(PFNGLGENBUFFERSPROC, GenBuffers)
+    GLFN(PFNGLBINDBUFFERPROC, BindBuffer)
+    GLFN(PFNGLBUFFERDATAPROC, BufferData)
+    GLFN(PFNGLVERTEXATTRIBPOINTERPROC, VertexAttribPointer)
+    GLFN(PFNGLENABLEVERTEXATTRIBARRAYPROC, EnableVertexAttribArray)
+} gl;
+#undef GLFN
+
+template <typename T> bool load_fn(T &fn, const char *name) {
+    fn = reinterpret_cast<T>(SDL_GL_GetProcAddress(name));
+    return fn != nullptr;
+}
+
+bool gl_init() {
+    if (g_gl.tried) return g_gl.ok;
+    g_gl.tried = true;
+    bool ok = load_fn(gl.GetIntegerv, "glGetIntegerv") & load_fn(gl.IsEnabled, "glIsEnabled") &
+              load_fn(gl.Enable, "glEnable") & load_fn(gl.Disable, "glDisable") &
+              load_fn(gl.Viewport, "glViewport") & load_fn(gl.GenTextures, "glGenTextures") &
+              load_fn(gl.BindTexture, "glBindTexture") & load_fn(gl.TexParameteri, "glTexParameteri") &
+              load_fn(gl.TexImage2D, "glTexImage2D") & load_fn(gl.PixelStorei, "glPixelStorei") &
+              load_fn(gl.DrawArrays, "glDrawArrays") & load_fn(gl.ActiveTexture, "glActiveTexture") &
+              load_fn(gl.BlendFuncSeparate, "glBlendFuncSeparate") &
+              load_fn(gl.BlendEquationSeparate, "glBlendEquationSeparate") &
+              load_fn(gl.CreateShader, "glCreateShader") & load_fn(gl.ShaderSource, "glShaderSource") &
+              load_fn(gl.CompileShader, "glCompileShader") & load_fn(gl.GetShaderiv, "glGetShaderiv") &
+              load_fn(gl.CreateProgram, "glCreateProgram") & load_fn(gl.AttachShader, "glAttachShader") &
+              load_fn(gl.LinkProgram, "glLinkProgram") & load_fn(gl.GetProgramiv, "glGetProgramiv") &
+              load_fn(gl.DeleteShader, "glDeleteShader") & load_fn(gl.UseProgram, "glUseProgram") &
+              load_fn(gl.GetUniformLocation, "glGetUniformLocation") & load_fn(gl.Uniform2f, "glUniform2f") &
+              load_fn(gl.Uniform1f, "glUniform1f") & load_fn(gl.Uniform1i, "glUniform1i") &
+              load_fn(gl.GenVertexArrays, "glGenVertexArrays") & load_fn(gl.BindVertexArray, "glBindVertexArray") &
+              load_fn(gl.GenBuffers, "glGenBuffers") & load_fn(gl.BindBuffer, "glBindBuffer") &
+              load_fn(gl.BufferData, "glBufferData") & load_fn(gl.VertexAttribPointer, "glVertexAttribPointer") &
+              load_fn(gl.EnableVertexAttribArray, "glEnableVertexAttribArray");
+    if (!ok) { log_line("OpenGL functions missing: no cards"); return false; }
+    static const char *vs =
+        "#version 330\n"
+        "layout(location=0) in vec2 p; layout(location=1) in vec2 t; out vec2 v;\n"
+        "uniform vec2 screen;\n"
+        "void main(){ v=t; gl_Position=vec4(p.x/screen.x*2.0-1.0, 1.0-p.y/screen.y*2.0, 0.0, 1.0); }\n";
+    static const char *fs =
+        "#version 330\n"
+        "in vec2 v; out vec4 o; uniform sampler2D tex; uniform float alpha;\n"
+        "void main(){ vec4 c=texture(tex,v); o=vec4(c.rgb, c.a*alpha); }\n";
+    auto compile = [](GLenum type, const char *src) {
+        GLuint sh = gl.CreateShader(type);
+        gl.ShaderSource(sh, 1, &src, nullptr);
+        gl.CompileShader(sh);
+        GLint okc = 0;
+        gl.GetShaderiv(sh, GL_COMPILE_STATUS, &okc);
+        return okc ? sh : 0u;
+    };
+    const GLuint v = compile(GL_VERTEX_SHADER, vs), f = compile(GL_FRAGMENT_SHADER, fs);
+    if (!v || !f) { log_line("Card shader did not compile"); return false; }
+    g_gl.prog = gl.CreateProgram();
+    gl.AttachShader(g_gl.prog, v);
+    gl.AttachShader(g_gl.prog, f);
+    gl.LinkProgram(g_gl.prog);
+    gl.DeleteShader(v);
+    gl.DeleteShader(f);
+    GLint linked = 0;
+    gl.GetProgramiv(g_gl.prog, GL_LINK_STATUS, &linked);
+    if (!linked) { log_line("Card shader did not link"); return false; }
+    g_gl.u_screen = gl.GetUniformLocation(g_gl.prog, "screen");
+    g_gl.u_alpha = gl.GetUniformLocation(g_gl.prog, "alpha");
+    g_gl.u_tex = gl.GetUniformLocation(g_gl.prog, "tex");
+    GLint old_vao = 0, old_vbo = 0;
+    gl.GetIntegerv(GL_VERTEX_ARRAY_BINDING, &old_vao);
+    gl.GetIntegerv(GL_ARRAY_BUFFER_BINDING, &old_vbo);
+    gl.GenVertexArrays(1, &g_gl.vao);
+    gl.GenBuffers(1, &g_gl.vbo);
+    gl.BindVertexArray(g_gl.vao);
+    gl.BindBuffer(GL_ARRAY_BUFFER, g_gl.vbo);
+    gl.BufferData(GL_ARRAY_BUFFER, sizeof(float) * 16, nullptr, GL_DYNAMIC_DRAW);
+    gl.VertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void *)0);
+    gl.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void *)(2 * sizeof(float)));
+    gl.EnableVertexAttribArray(0);
+    gl.EnableVertexAttribArray(1);
+    gl.BindVertexArray((GLuint)old_vao);
+    gl.BindBuffer(GL_ARRAY_BUFFER, (GLuint)old_vbo);
+    g_gl.ok = true;
+    return true;
+}
+
+/* Render-thread state of the card shown. */
+std::shared_ptr<Notice> g_cur;
+Clock::time_point g_cur_start, g_wait_start;
+int g_tex_w = 0, g_tex_h = 0, g_painted_for_h = 0;
+
+void hud_draw(int width, int height, void *) {
+    const Clock::time_point now = Clock::now();
+    if (g_cur) {
+        const float t = std::chrono::duration<float>(now - g_cur_start).count();
+        if (t > kSlide * 2 + kHold) g_cur.reset();
+    }
+    if (!g_cur) {
+        std::lock_guard<std::mutex> lock(g_nt_mutex);
+        if (g_nt_queue.empty()) { g_wait_start = Clock::time_point(); return; }
+        if (g_wait_start == Clock::time_point()) g_wait_start = now;
+        const bool waited = std::chrono::duration<float>(now - g_wait_start).count() > kIconWait;
+        if (!g_nt_queue.front()->icon_done && !waited) return;
+        g_cur = g_nt_queue.front();
+        g_nt_queue.pop_front();
+        g_wait_start = Clock::time_point();
+        g_cur_start = now;
+        g_painted_for_h = 0;
+    }
+    if (!gl_init()) return;
+
+    GLint old_tex = 0, old_active = 0, old_unpack_align = 0, old_unpack_row = 0;
+    gl.GetIntegerv(GL_ACTIVE_TEXTURE, &old_active);
+    gl.ActiveTexture(GL_TEXTURE0);
+    gl.GetIntegerv(GL_TEXTURE_BINDING_2D, &old_tex);
+    if (!g_gl.tex) gl.GenTextures(1, &g_gl.tex);
+    gl.BindTexture(GL_TEXTURE_2D, g_gl.tex);
+    if (g_painted_for_h != height) {   // paint once per card (and window height)
+        std::vector<uint32_t> icon;
+        int iw = 0, ih = 0;
+        {
+            std::lock_guard<std::mutex> lock(g_nt_mutex);
+            icon = g_cur->icon;
+            iw = g_cur->icon_w;
+            ih = g_cur->icon_h;
+        }
+        int w = 0, h = 0;
+        const uint32_t *px = spyro_notice_paint(g_cur->kicker.c_str(), g_cur->title.c_str(), g_cur->line.c_str(),
+                                                icon.empty() ? nullptr : icon.data(), iw, ih,
+                                                (float)height / 1080.0f, &w, &h);
+        if (!px) { g_cur.reset(); gl.BindTexture(GL_TEXTURE_2D, (GLuint)old_tex); gl.ActiveTexture((GLenum)old_active); return; }
+        gl.GetIntegerv(GL_UNPACK_ALIGNMENT, &old_unpack_align);
+        gl.GetIntegerv(GL_UNPACK_ROW_LENGTH, &old_unpack_row);
+        gl.PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        gl.PixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_BGRA, GL_UNSIGNED_BYTE, px);
+        gl.PixelStorei(GL_UNPACK_ALIGNMENT, old_unpack_align);
+        gl.PixelStorei(GL_UNPACK_ROW_LENGTH, old_unpack_row);
+        g_tex_w = w;
+        g_tex_h = h;
+        g_painted_for_h = height;
+    }
+
+    /* Slide in from the right edge, out the same way. */
+    const float t = std::chrono::duration<float>(now - g_cur_start).count();
+    float k = 1.0f;
+    if (t < kSlide) k = t / kSlide;
+    else if (t > kSlide + kHold) k = 1.0f - (t - kSlide - kHold) / kSlide;
+    k = k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : k;
+    const float ease = 1.0f - (1.0f - k) * (1.0f - k);
+    const float margin = (float)height * 0.022f;
+    const float x1 = (float)width - margin + (1.0f - ease) * ((float)g_tex_w + margin);
+    const float x0 = x1 - (float)g_tex_w, y0 = margin, y1 = margin + (float)g_tex_h;
+    const float quad[16] = {x0, y0, 0, 0, x1, y0, 1, 0, x0, y1, 0, 1, x1, y1, 1, 1};
+
+    GLint old_prog = 0, old_vao = 0, old_vbo = 0, vp[4] = {0, 0, 0, 0};
+    GLint bsrc_rgb = 0, bdst_rgb = 0, bsrc_a = 0, bdst_a = 0, beq_rgb = 0, beq_a = 0;
+    gl.GetIntegerv(GL_CURRENT_PROGRAM, &old_prog);
+    gl.GetIntegerv(GL_VERTEX_ARRAY_BINDING, &old_vao);
+    gl.GetIntegerv(GL_ARRAY_BUFFER_BINDING, &old_vbo);
+    gl.GetIntegerv(GL_VIEWPORT, vp);
+    gl.GetIntegerv(GL_BLEND_SRC_RGB, &bsrc_rgb);
+    gl.GetIntegerv(GL_BLEND_DST_RGB, &bdst_rgb);
+    gl.GetIntegerv(GL_BLEND_SRC_ALPHA, &bsrc_a);
+    gl.GetIntegerv(GL_BLEND_DST_ALPHA, &bdst_a);
+    gl.GetIntegerv(GL_BLEND_EQUATION_RGB, &beq_rgb);
+    gl.GetIntegerv(GL_BLEND_EQUATION_ALPHA, &beq_a);
+    const GLboolean blend = gl.IsEnabled(GL_BLEND), scissor = gl.IsEnabled(GL_SCISSOR_TEST),
+                    depth = gl.IsEnabled(GL_DEPTH_TEST), cull = gl.IsEnabled(GL_CULL_FACE),
+                    stencil = gl.IsEnabled(GL_STENCIL_TEST);
+
+    gl.Viewport(0, 0, width, height);
+    gl.Enable(GL_BLEND);
+    gl.BlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+    gl.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    gl.Disable(GL_SCISSOR_TEST);
+    gl.Disable(GL_DEPTH_TEST);
+    gl.Disable(GL_CULL_FACE);
+    gl.Disable(GL_STENCIL_TEST);
+    gl.UseProgram(g_gl.prog);
+    gl.Uniform2f(g_gl.u_screen, (float)width, (float)height);
+    gl.Uniform1f(g_gl.u_alpha, 1.0f);
+    gl.Uniform1i(g_gl.u_tex, 0);
+    gl.BindVertexArray(g_gl.vao);
+    gl.BindBuffer(GL_ARRAY_BUFFER, g_gl.vbo);
+    gl.BufferData(GL_ARRAY_BUFFER, sizeof quad, quad, GL_DYNAMIC_DRAW);
+    gl.DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+    gl.BindBuffer(GL_ARRAY_BUFFER, (GLuint)old_vbo);
+    gl.BindVertexArray((GLuint)old_vao);
+    gl.UseProgram((GLuint)old_prog);
+    gl.BlendEquationSeparate((GLenum)beq_rgb, (GLenum)beq_a);
+    gl.BlendFuncSeparate((GLenum)bsrc_rgb, (GLenum)bdst_rgb, (GLenum)bsrc_a, (GLenum)bdst_a);
+    if (!blend) gl.Disable(GL_BLEND);
+    if (scissor) gl.Enable(GL_SCISSOR_TEST);
+    if (depth) gl.Enable(GL_DEPTH_TEST);
+    if (cull) gl.Enable(GL_CULL_FACE);
+    if (stencil) gl.Enable(GL_STENCIL_TEST);
+    gl.Viewport(vp[0], vp[1], vp[2], vp[3]);
+    gl.BindTexture(GL_TEXTURE_2D, (GLuint)old_tex);
+    gl.ActiveTexture((GLenum)old_active);
+}
+
+/* ------------------------------------------------------------------ events */
 const char *why(int result, const char *error_message) {
     return error_message && *error_message ? error_message : rc_error_str(result);
 }
 
 void on_event(const rc_client_event_t *event, rc_client_t *) {
     switch (event->type) {
-    case RC_CLIENT_EVENT_ACHIEVEMENT_TRIGGERED:
-        osd(std::string("Achievement unlocked: ") + event->achievement->title, 5000);
+    case RC_CLIENT_EVENT_ACHIEVEMENT_TRIGGERED: {
+        const rc_client_achievement_t *a = event->achievement;
+        char kicker[96];
+        std::snprintf(kicker, sizeof kicker, tr("Achievement unlocked  \xC2\xB7  %u points", "Erfolg freigeschaltet  \xC2\xB7  %u Punkte"),
+                      a->points);
+        notice(kicker, a->title ? a->title : "", a->description ? a->description : "", a->badge_url);
         break;
-    case RC_CLIENT_EVENT_GAME_COMPLETED:
-        osd("All achievements of this game unlocked", 6000);
+    }
+    case RC_CLIENT_EVENT_GAME_COMPLETED: {
+        const rc_client_game_t *game = rc_client_get_game_info(g_client);
+        notice(tr("Mastered", "Gemeistert"), game && game->title ? game->title : "",
+               tr("All achievements unlocked", "Alle Erfolge freigeschaltet"), game ? game->badge_url : nullptr);
         break;
+    }
     case RC_CLIENT_EVENT_SERVER_ERROR:
         log_line("Server error (%s): %s", event->server_error->api ? event->server_error->api : "?",
                  event->server_error->error_message ? event->server_error->error_message : "");
@@ -363,22 +672,21 @@ void client_log(const char *message, const rc_client_t *) { log_line("rcheevos: 
 
 void game_loaded(int result, const char *error_message, rc_client_t *client, void *) {
     if (result != RC_OK) {
-        osd(std::string("RetroAchievements: game not loaded (") + why(result, error_message) + ")", 5000);
+        notice("RetroAchievements", tr("Game not loaded", "Spiel nicht geladen"), why(result, error_message), nullptr);
         return;
     }
     const rc_client_game_t *game = rc_client_get_game_info(client);
     rc_client_user_game_summary_t summary = {};
     rc_client_get_user_game_summary(client, &summary);
-    char text[256];
-    std::snprintf(text, sizeof text, "RetroAchievements: %s - %u of %u achievements unlocked",
-                  game && game->title ? game->title : "game", summary.num_unlocked_achievements,
-                  summary.num_core_achievements);
-    osd(text, 5000);
+    char line[128];
+    std::snprintf(line, sizeof line, tr("%u of %u achievements unlocked", "%u von %u Erfolgen freigeschaltet"),
+                  summary.num_unlocked_achievements, summary.num_core_achievements);
+    notice("RetroAchievements", game && game->title ? game->title : "", line, game ? game->badge_url : nullptr);
 }
 
 void logged_in(int result, const char *error_message, rc_client_t *client, void *) {
     if (result != RC_OK) {
-        osd(std::string("RetroAchievements: sign-in failed (") + why(result, error_message) + ")", 5000);
+        notice("RetroAchievements", tr("Sign-in failed", "Anmeldung fehlgeschlagen"), why(result, error_message), nullptr);
         return;
     }
     const rc_client_user_t *user = rc_client_get_user_info(client);
@@ -421,8 +729,10 @@ void start() {
 void ra_vblank() {
     if (!g_started.load()) start();
     if (g_client) rc_client_do_frame(g_client);
-    osd_flush();
 }
+
+/* The HUD hook is cleared on every activation: register again then. */
+void ra_activate() { psx_host_set_hud_draw_cb(hud_draw, nullptr); }
 
 void ra_state_loaded() {
     if (g_client) rc_client_reset(g_client);
@@ -433,4 +743,5 @@ void ra_state_loaded() {
 PSX_MOD_CONSTRUCTOR(spyro_register_retroachievements) {
     (void)psx_mod_register_vblank_plugin("spyro.retroachievements", ra_vblank);
     (void)psx_mod_register_savestate_plugin("spyro.retroachievements", ra_state_loaded);
+    (void)psx_mod_register_activation_plugin("spyro.retroachievements", ra_activate);
 }
