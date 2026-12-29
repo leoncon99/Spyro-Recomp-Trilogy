@@ -126,7 +126,7 @@ SCHEMA += [
      "help": "Shows the frame rate in the corner. F or the in-game menu switches it, and this switch follows."},
     # RetroAchievements (kits/common/spyro_ra.cpp): casual mode, signed in from the library.
     {"id": "retroachievements", "section": "@mod", "mod": ("spyro.retroachievements", "retroachievements"),
-     "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
+     "games": ("spyro1", "spyro2", "spyro3"), "kind": "bool", "default": False,
      "label": "RetroAchievements", "group": "assist",
      "help": "Unlocks the game's RetroAchievements (casual mode). Sign in with RetroAchievements at the bottom "
              "of the library first."},

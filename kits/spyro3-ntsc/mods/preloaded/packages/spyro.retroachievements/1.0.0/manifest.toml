@@ -1,0 +1,22 @@
+format_version = 5
+id = "spyro.retroachievements"
+version = "1.0.0"
+name = "RetroAchievements"
+author = "Spyro Recomp Trilogy"
+description = "Unlock the game's RetroAchievements (casual mode). Sign in in the app."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "*"
+
+[[feature]]
+id = "retroachievements"
+name = "RetroAchievements"
+description = "Unlock the game's RetroAchievements (casual mode). Sign in in the app."
+group = "Enhancements"
+default_enabled = false
+
+[[plugin]]
+feature = "retroachievements"
+id = "spyro.retroachievements"
