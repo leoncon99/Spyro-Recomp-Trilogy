@@ -82,6 +82,9 @@ All off by default.
   app keeps only your account name and a sign-in token, never your password.
   Unlocks show as a card with the achievement's picture at the top right of
   the game. Hardcore mode isn't available for recompiled games.
+  RetroAchievements decides which disc versions an achievement set supports:
+  right now the PAL versions of Spyro 2 and 3 show "Unsupported Game Version".
+  If RetroAchievements adds them later, they work without an app update.
 - **Frame-rate display and replays** (Settings → Display and Assists): show
   the frame rate from the start, or let PSXRecomp save each session as a
   replay file in the game's `saves\replays` folder.
