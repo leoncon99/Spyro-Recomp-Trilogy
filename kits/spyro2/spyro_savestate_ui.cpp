@@ -34,6 +34,7 @@ uint32_t psx_rewind_tick(int i);
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -88,6 +89,11 @@ bool german() {
 }
 
 const char *tr(const char *en, const char *de) { return german() ? de : en; }
+
+/* Painting shares the glyph cache: one picture at a time (the save-state
+ * menu and rewind strip on the emulation thread, the RetroAchievements card
+ * on the render thread). */
+std::mutex g_paint_mutex;
 
 /* ------------------------------------------------------------ canvas */
 struct Canvas {
@@ -709,6 +715,7 @@ void paint(int selected, const char *unavailable, bool pad) {
 
 extern "C" const uint32_t *spyro_savestate_painter(int dirty, int selected, const char *unavailable,
                                                    int *out_w, int *out_h) {
+    std::lock_guard<std::mutex> lock(g_paint_mutex);
     load_fonts();
     if (!g_display.ok || !g_body.ok || !g_bold.ok) return nullptr; /* built-in picture */
     if (selected < 0 || selected >= SAVESTATE_SLOTS) selected = 0;
@@ -873,6 +880,7 @@ void paint_rewind(int selected, int count, bool pad) {
 
 extern "C" const uint32_t *spyro_rewind_painter(int dirty, int selected, int count, int *out_w,
                                                 int *out_h) {
+    std::lock_guard<std::mutex> lock(g_paint_mutex);
     load_fonts();
     if (!g_display.ok || !g_body.ok || !g_bold.ok) return nullptr; /* built-in strip */
     if (count < 0) count = 0;
@@ -899,7 +907,90 @@ extern "C" const uint32_t *spyro_rewind_painter(int dirty, int selected, int cou
     return g_rw_canvas.px.data();
 }
 
+/* ------------------------------------------------------------ notice card
+ * The RetroAchievements card (spyro_ra.cpp draws it at the top right): an
+ * icon, a small line above, a title and one line of text, in the app's
+ * colours. The corners are transparent, so the alpha channel carries the
+ * card's rounded shape. */
+Canvas g_nt_canvas;
+
+std::string ellipsize(Font &f, float px, const char *s, float max_w) {
+    std::string t = s ? s : "";
+    if (text_width(f, px, t.c_str()) <= max_w) return t;
+    while (!t.empty()) {
+        do { t.pop_back(); } while (!t.empty() && ((unsigned char)t.back() & 0xC0) == 0x80);
+        while (!t.empty() && t.back() == ' ') t.pop_back();
+        const std::string cand = t + "\xE2\x80\xA6";
+        if (text_width(f, px, cand.c_str()) <= max_w) return cand;
+    }
+    return t;
+}
+
+void draw_image(Canvas &c, const uint32_t *px, int tw, int th, float x, float y, float w, float h,
+                float r) {
+    const int x0 = std::max(0, (int)x), x1 = std::min(c.w, (int)std::ceil(x + w));
+    const int y0 = std::max(0, (int)y), y1 = std::min(c.h, (int)std::ceil(y + h));
+    for (int j = y0; j < y1; j++)
+        for (int i = x0; i < x1; i++) {
+            const float a = cover(rbox_sdf(i + 0.5f, j + 0.5f, x, y, w, h, r));
+            if (a <= 0.0f) continue;
+            const float u = std::clamp((i + 0.5f - x) / w * tw - 0.5f, 0.0f, tw - 1.001f);
+            const float v = std::clamp((j + 0.5f - y) / h * th - 0.5f, 0.0f, th - 1.001f);
+            const int iu = (int)u, iv = (int)v;
+            const int iu1 = std::min(iu + 1, tw - 1), iv1 = std::min(iv + 1, th - 1);
+            const float fu = u - iu, fv = v - iv;
+            const uint32_t top = mix(px[iv * tw + iu] & 0xFFFFFF, px[iv * tw + iu1] & 0xFFFFFF, fu);
+            const uint32_t bot = mix(px[iv1 * tw + iu] & 0xFFFFFF, px[iv1 * tw + iu1] & 0xFFFFFF, fu);
+            c.blend(i, j, mix(top, bot, fv), a);
+        }
+}
+
+void paint_notice(const char *kicker, const char *title, const char *line, const uint32_t *icon,
+                  int iw, int ih, float s) {
+    const float W = std::round(460 * s), H = std::round((line && *line ? 104 : 86) * s);
+    const float pad = 14 * s, isz = H - 2 * pad, rad = 16 * s;
+    g_nt_canvas.w = (int)W;
+    g_nt_canvas.h = (int)H;
+    g_nt_canvas.px.assign((size_t)g_nt_canvas.w * g_nt_canvas.h, 0xFF000000u | kDusk);
+    Canvas &c = g_nt_canvas;
+    fill_rrect(c, 0, 0, W, H, rad, kDusk);
+    stroke_rrect(c, 0.5f, 0.5f, W - 1, H - 1, rad, 1.5f * s, kDusk2);
+    if (icon && iw > 0 && ih > 0) draw_image(c, icon, iw, ih, pad, pad, isz, isz, 10 * s);
+    else fill_rrect(c, pad, pad, isz, isz, 10 * s, kDusk2);
+    const float tx = pad + isz + 14 * s, tw = W - tx - pad;
+    const float k = 15 * s, t = 23 * s, l = 16 * s;
+    float y = pad + k;
+    draw_text(c, g_bold, k, tx, y, ellipsize(g_bold, k, kicker, tw).c_str(), kGold);
+    y += t + 6 * s;
+    draw_text(c, g_display, t, tx, y, ellipsize(g_display, t, title, tw).c_str(), kText);
+    if (line && *line) {
+        y += l + 8 * s;
+        draw_text(c, g_body, l, tx, y, ellipsize(g_body, l, line, tw).c_str(), kMist);
+    }
+    /* The card's shape into the alpha channel. */
+    for (int j = 0; j < c.h; j++)
+        for (int i = 0; i < c.w; i++) {
+            const float a = cover(rbox_sdf(i + 0.5f, j + 0.5f, 0, 0, W, H, rad));
+            uint32_t &d = c.px[(size_t)j * c.w + i];
+            d = (d & 0xFFFFFFu) | ((uint32_t)std::lround(a * 255.0f) << 24);
+        }
+}
+
 } // namespace
+
+/* spyro_ra.cpp: the RetroAchievements card, at scale s (1 = 1080 lines). The
+ * pixels stay valid until the next call. Null when the fonts are missing. */
+extern "C" const uint32_t *spyro_notice_paint(const char *kicker, const char *title, const char *line,
+                                              const uint32_t *icon, int icon_w, int icon_h, float scale,
+                                              int *out_w, int *out_h) {
+    std::lock_guard<std::mutex> lock(g_paint_mutex);
+    load_fonts();
+    if (!g_display.ok || !g_body.ok || !g_bold.ok) return nullptr;
+    paint_notice(kicker, title, line, icon, icon_w, icon_h, scale < 0.5f ? 0.5f : scale);
+    *out_w = g_nt_canvas.w;
+    *out_h = g_nt_canvas.h;
+    return g_nt_canvas.px.data();
+}
 
 #ifndef SPYRO_SSUI_PREVIEW
 /* Called by spyro_menu.cpp when the in-game menu attaches (assets_dir is

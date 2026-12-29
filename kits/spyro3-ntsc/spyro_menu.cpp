@@ -154,6 +154,8 @@ const Entry kGerman[] = {
     {"Don't recentre while standing", "Im Stand nicht zentrieren"},
     {"While Spyro stands, the camera stays where you put it. Works with the game's camera set to Passive. Applies with a quick restart.",
      "Solange Spyro steht, bleibt die Kamera, wo du sie hingestellt hast. Wirkt mit der Kamera-Einstellung „Passiv“ im Spiel. Gilt nach kurzem Neustart."},
+    {"Unlocks the game's RetroAchievements (casual mode). Sign in at the bottom of the app's library first. Applies with a quick restart.",
+     "Schaltet die RetroAchievements des Spiels frei (Casual-Modus). Melde dich vorher unten in der Bibliothek der App an. Gilt nach kurzem Neustart."},
     {"Rewind", "Zurückspulen"},
     {"F8 or Select + R3 shows the last 12 seconds; pick a moment and load it. Applies with a quick restart.",
      "F8 oder Select + R3 zeigt die letzten 12 Sekunden – Moment wählen und laden. Gilt nach kurzem Neustart."},
@@ -415,6 +417,11 @@ bool camhold_offered() {
            read_file(g_exe_dir + "/mods/bundled/" + kCamPkg + "/1.0.0/manifest.toml").find("id = \"hold-camera\"") != std::string::npos;
 }
 int g_stickcam_session = -1;
+
+/* Session 110: RetroAchievements (spyro_ra.cpp), a feature (quick restart). */
+constexpr int kSessionRetroAch = 110;
+constexpr const char *kRaPkg = "spyro.retroachievements";
+int g_ra_session = -1;
 int g_camhold_session = -1;
 
 bool crop_offered() {
@@ -591,6 +598,11 @@ bool camera_session_offered(int setting) {
 }
 
 int spyro_session_get(int setting, int *out) {
+    if (setting == kSessionRetroAch) {
+        if (!out || !bundled(kRaPkg)) return 0;
+        *out = feature_get(kRaPkg, "retroachievements");
+        return 1;
+    }
     if (is_camera_session(setting)) {
         if (!out || !camera_session_offered(setting)) return 0;
         return camera_session_get(setting, out);
@@ -618,10 +630,17 @@ int spyro_session_enabled(int setting) {
     if (setting == kSessionWidescreen) return widescreen_offered() ? 1 : 0;
     if (setting == kSessionDrawDistance) return drawdist_offered() ? 1 : 0;
     if (is_camera_session(setting)) return camera_session_offered(setting) ? 1 : 0;
+    if (setting == kSessionRetroAch) return bundled(kRaPkg) ? 1 : 0;
     return g_inner_session_enabled ? g_inner_session_enabled(setting) : 0;
 }
 
 int spyro_session_set(int setting, int value) {
+    if (setting == kSessionRetroAch) {
+        if (!bundled(kRaPkg)) return 0;
+        if (g_ra_session < 0) g_ra_session = feature_get(kRaPkg, "retroachievements");
+        if (!feature_set(kRaPkg, "retroachievements", value ? 1 : 0)) return 0;
+        return (value ? 1 : 0) == g_ra_session ? 1 : PSX_MENU_SESSION_AT_RESTART;   // quick restart
+    }
     if (is_camera_session(setting)) {
         if (!camera_session_offered(setting)) return 0;
         return camera_session_set(setting, value);

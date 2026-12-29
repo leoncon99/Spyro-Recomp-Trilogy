@@ -75,6 +75,16 @@ All off by default.
 - **Hide black borders** (NTSC versions): the NTSC games leave thin black bars
   at the top and bottom that a CRT TV hid. This option removes them and fills
   a 4:3 picture, like a CRT did.
+- **RetroAchievements** (Settings → Assists, all games and versions): unlocks
+  the games' achievement sets from [RetroAchievements](https://retroachievements.org)
+  in casual mode, as RetroAchievements allows for recompiled games. Sign in
+  once with **RetroAchievements: sign in** at the bottom of the library; the
+  app keeps only your account name and a sign-in token, never your password.
+  Unlocks show as a card with the achievement's picture at the top right of
+  the game. Hardcore mode isn't available for recompiled games.
+  RetroAchievements decides which disc versions an achievement set supports:
+  right now the PAL versions of Spyro 2 and 3 show "Unsupported Game Version".
+  If RetroAchievements adds them later, they work without an app update.
 - **Frame-rate display and replays** (Settings → Display and Assists): show
   the frame rate from the start, or let PSXRecomp save each session as a
   replay file in the game's `saves\replays` folder.
@@ -234,6 +244,8 @@ powershell -ExecutionPolicy Bypass -File .\package.ps1 -RunOnly  # run directly
   The app downloads it on first run and does not include it. Games built with
   it must not be used commercially.
 - recomp-ui: MIT licence.
+- [rcheevos](https://github.com/RetroAchievements/rcheevos) (RetroAchievements):
+  MIT licence. [stb_image](https://github.com/nothings/stb): public domain / MIT.
 - The right-stick camera follows the approach of
   [psx-spyro](https://github.com/SomeoneIsWorking/psx-spyro) (MIT licence);
   for Spyro 2 and 3 it also relies on the

@@ -1,0 +1,2 @@
+rcheevos v12.5.0 (MIT), https://github.com/RetroAchievements/rcheevos
+Only the runtime, the client, the server API and MD5; no disc hashing, RAIntegration or libretro parts.

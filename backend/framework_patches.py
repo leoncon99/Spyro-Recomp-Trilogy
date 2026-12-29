@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-19"
+PATCH_LEVEL = "spyro-patches-20"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -1327,6 +1327,23 @@ PATCHES += [
         {"camera.invert_y", 107},
         {"camera.deadzone", 108},
         {"camera.hold", 109},
+        {"assist.rewind", 103},        /* Spyro Recomp Trilogy: rewind */'''),
+]
+
+
+# Level 20: RetroAchievements in the in-game menu (Assists, before Rewind, as
+# in the app). Session 110 is answered by the game (spyro_menu.cpp): it
+# switches the spyro.retroachievements feature (quick restart).
+PATCHES += [
+    (_PSXPROV, '''    {"assist.rewind", "Assists", "Rewind",
+''',
+     '''    {"assist.retroachievements", "Assists", "RetroAchievements",
+     "Unlocks the game's RetroAchievements (casual mode). Sign in at the bottom of the app's library first. Applies with a quick restart.",
+     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+    {"assist.rewind", "Assists", "Rewind",
+'''),
+    (_PSXPROV, '''        {"assist.rewind", 103},        /* Spyro Recomp Trilogy: rewind */''',
+     '''        {"assist.retroachievements", 110},
         {"assist.rewind", 103},        /* Spyro Recomp Trilogy: rewind */'''),
 ]
 

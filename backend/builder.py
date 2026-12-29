@@ -325,6 +325,10 @@ class BuildRunner:
                         pass
             shutil.rmtree(proj, onerror=_force_remove)
         shutil.copytree(tools.app_dir() / "kits" / (chk.kit or game.kit), proj)
+        # Shared third-party sources the kit builds from (one copy in the app, not one per kit).
+        third = tools.app_dir() / "kits" / "common" / "thirdparty"
+        if third.is_dir() and "thirdparty/" in (proj / "CMakeLists.txt").read_text(encoding="utf-8"):
+            shutil.copytree(third, proj / "thirdparty")
         fw = tools.framework_dir()
         tools.link_dir(fw / "psxrecomp", proj / "psxrecomp")
         tools.link_dir(fw / "recomp-ui", proj / "recomp-ui")
