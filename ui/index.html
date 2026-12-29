@@ -53,6 +53,7 @@
       <span id="app-version"></span>
       <button class="btn btn-text" id="btn-update-check" data-i18n="update.check"></button>
       <label class="chk"><input type="checkbox" id="update-auto"><span data-i18n="update.auto"></span></label>
+      <button class="btn btn-text" id="btn-ra"></button>
     </footer>
   </section>
 
@@ -164,6 +165,24 @@
       <span class="grow"></span>
       <button class="btn btn-ghost" id="storage-close" data-i18n="storage.close"></button>
       <button class="btn btn-gold" id="storage-change" data-i18n="storage.change"></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="ra-modal" hidden role="dialog" aria-modal="true" aria-labelledby="ra-title">
+  <div class="modal-card">
+    <h2 id="ra-title" data-i18n="ra.title"></h2>
+    <p id="ra-intro"></p>
+    <form class="ra-form" id="ra-form" autocomplete="off">
+      <input id="ra-user" data-i18n-placeholder="ra.user" data-i18n-aria="ra.user" autocomplete="username">
+      <input id="ra-pass" type="password" data-i18n-placeholder="ra.pass" data-i18n-aria="ra.pass" autocomplete="current-password">
+    </form>
+    <p class="storage-msg" id="ra-msg" hidden></p>
+    <div class="modal-actions">
+      <button class="btn btn-text" id="ra-out" data-i18n="ra.out" hidden></button>
+      <span class="grow"></span>
+      <button class="btn btn-ghost" id="ra-close" data-i18n="storage.close"></button>
+      <button class="btn btn-gold" id="ra-in" data-i18n="ra.in"></button>
     </div>
   </div>
 </div>

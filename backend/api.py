@@ -47,6 +47,7 @@ class Api:
             })
         state = {
             "version": VERSION,
+            "ra_user": self.ra_status()["user"],
             "games": games,                     # one entry per edition (PAL / NTSC)
             "game_ids": list(GAME_IDS),
             "edition_pref": self.get_prefs().get("edition") or {},
@@ -103,6 +104,67 @@ class Api:
         (tools.data_dir() / "app.json").write_text(json.dumps(prefs, indent=2), encoding="utf-8")
         return prefs
 
+    # ---------------------------------------------------- RetroAchievements
+    def _ra_agent(self) -> str:
+        import platform
+        system = platform.system() or "Unknown"
+        release = platform.release() or ""
+        return f"SpyroRecompTrilogy/{VERSION} ({system} {release})".replace(" )", ")")
+
+    def ra_status(self) -> dict:
+        p = self.get_prefs()
+        return {"user": (p.get("ra_user") or "") if p.get("ra_token") else ""}
+
+    def ra_login(self, user: str, password: str) -> dict:
+        """Sign in once; only the account name and its token are kept, never the password."""
+        import json
+        import ssl
+        import urllib.error
+        import urllib.parse
+        import urllib.request
+        user = (user or "").strip()
+        if not user or not password:
+            return {"ok": False, "code": "ra.missing"}
+        data = urllib.parse.urlencode({"r": "login2", "u": user, "p": password}).encode()
+        req = urllib.request.Request("https://retroachievements.org/dorequest.php", data=data,
+                                     headers={"User-Agent": self._ra_agent(),
+                                              "Content-Type": "application/x-www-form-urlencoded"})
+        try:
+            with urllib.request.urlopen(req, context=ssl.create_default_context(), timeout=20) as r:
+                reply = json.loads(r.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as exc:
+            try:
+                reply = json.loads(exc.read().decode("utf-8", "replace"))
+            except ValueError:
+                return {"ok": False, "code": "ra.network", "detail": str(exc)}
+        except (OSError, ValueError) as exc:
+            return {"ok": False, "code": "ra.network", "detail": str(exc)}
+        if not reply.get("Success") or not reply.get("Token"):
+            return {"ok": False, "code": "ra.denied", "detail": str(reply.get("Error") or "")}
+        self.set_pref("ra_user", reply.get("User") or user)
+        self.set_pref("ra_token", reply["Token"])
+        return {"ok": True, "user": reply.get("User") or user}
+
+    def ra_logout(self) -> dict:
+        import json
+        prefs = self.get_prefs()
+        prefs.pop("ra_user", None)
+        prefs.pop("ra_token", None)
+        (tools.data_dir() / "app.json").write_text(json.dumps(prefs, indent=2), encoding="utf-8")
+        return {"ok": True}
+
+    def _ra_env(self, g) -> dict[str, str]:
+        p = self.get_prefs()
+        if not p.get("ra_token"):
+            return {}
+        pressing = (builder.load_installed().get(g.id) or {}).get("pressing") or ""
+        version = next((v for v in g.versions if (v.kit or "") == pressing), None)
+        if version is None or not version.ra_hash:
+            return {}
+        return {"PSX_SPYRO_RA_USER": p.get("ra_user") or "", "PSX_SPYRO_RA_TOKEN": p["ra_token"],
+                "PSX_SPYRO_RA_HASH": version.ra_hash, "PSX_SPYRO_RA_AGENT": self._ra_agent(),
+                "PSX_SPYRO_RA_LOG": str(builder.saves_dir(g) / "retroachievements.log")}
+
     # ------------------------------------------------------------- discs
     def pick_images(self) -> list[dict]:
         paths = self._file_dialog()
@@ -157,6 +219,7 @@ class Api:
         settings.ensure_mod_defaults(g)          # e.g. replays stay off unless switched on
         extra = {"PSX_FPS_TELEMETRY": "1" if settings.app_value(g, "show_fps") else "0",
                  "PSX_SPYRO_FPS_FILE": str(settings.app_file(g, "show_fps"))}   # F in the game writes it
+        extra.update(self._ra_env(g))
         self._spawn(game_id, [str(exe), "--no-launcher", "--memcard-dir", str(saves)], exe.parent,
                     bring_back=True, extra_env=extra)
         return {"ok": True}
@@ -316,7 +379,8 @@ class Api:
             flags = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
         env = dict(os.environ)
         env["SPYRO_LANG"] = str(self.get_prefs().get("lang") or "")   # in-game menu language
-        for k in ("PSX_FPS_TELEMETRY", "PSX_SPYRO_FPS_FILE", "PSX_SCANLINES"):
+        for k in ("PSX_FPS_TELEMETRY", "PSX_SPYRO_FPS_FILE", "PSX_SCANLINES", "PSX_SPYRO_RA_USER",
+                  "PSX_SPYRO_RA_TOKEN", "PSX_SPYRO_RA_HASH", "PSX_SPYRO_RA_AGENT", "PSX_SPYRO_RA_LOG"):
             env.pop(k, None)
         env.update(extra_env or {})
         with self._lock:

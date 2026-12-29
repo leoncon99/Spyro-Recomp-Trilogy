@@ -124,6 +124,12 @@ SCHEMA += [
     {"id": "show_fps", "section": "@app", "file": "fps_display", "kind": "bool", "default": False,
      "label": "Show frame rate", "group": "display",
      "help": "Shows the frame rate in the corner. F or the in-game menu switches it, and this switch follows."},
+    # RetroAchievements (kits/common/spyro_ra.cpp): casual mode, signed in from the library.
+    {"id": "retroachievements", "section": "@mod", "mod": ("spyro.retroachievements", "retroachievements"),
+     "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
+     "label": "RetroAchievements", "group": "assist",
+     "help": "Unlocks the game's RetroAchievements (casual mode). Sign in with RetroAchievements at the bottom "
+             "of the library first."},
 ]
 # The app and the in-game menu (framework patch level 15) list the settings in
 # the same groups and order.
@@ -133,7 +139,7 @@ _ORDER = ["fullscreen", "vsync", "show_fps",
           "crt_filter", "scanlines",
           "volume",
           "stick_camera", "stick_camera_invert_x", "stick_camera_invert_y", "stick_camera_deadzone", "camera_hold",
-          "rewind", "record_replays"]
+          "retroachievements", "rewind", "record_replays"]
 SCHEMA.sort(key=lambda s: _ORDER.index(s["id"]))
 SCHEMA_BY_ID = {s["id"]: s for s in SCHEMA}
 

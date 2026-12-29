@@ -88,6 +88,7 @@ async function refresh() {
   if (S.view === "library") renderLibrary();
   if (S.view === "setup") renderSetup();
   storageButtons();
+  if (S.raUser !== (S.state.ra_user || "")) raRender(S.state.ra_user);
   if (!S.state.storage_ok) openStorage();
 }
 
@@ -674,6 +675,55 @@ function storageButtons() {
   }).catch(() => {});
 }
 
+/* RetroAchievements: one account for all games, signed in here; the app keeps
+ * only the account name and its token. Each game switches it on in Assists. */
+function raRender(user) {
+  S.raUser = user || "";
+  $("#btn-ra").textContent = S.raUser ? t("ra.foot_in", { user: S.raUser }) : t("ra.foot_out");
+  if ($("#ra-modal").hidden) return;
+  $("#ra-intro").textContent = S.raUser ? t("ra.intro_in", { user: S.raUser }) : t("ra.intro_out");
+  $("#ra-form").hidden = !!S.raUser;
+  $("#ra-in").hidden = !!S.raUser;
+  $("#ra-out").hidden = !S.raUser;
+}
+
+function raMsg(text, bad) {
+  const m = $("#ra-msg");
+  m.hidden = !text;
+  m.textContent = text || "";
+  m.classList.toggle("bad", !!bad);
+}
+
+function openRa() {
+  $("#ra-modal").hidden = false;
+  raMsg("");
+  $("#ra-pass").value = "";
+  raRender(S.raUser);
+  (S.raUser ? $("#ra-close") : $("#ra-user")).focus();
+}
+
+function closeRa() {
+  $("#ra-pass").value = "";
+  $("#ra-modal").hidden = true;
+}
+
+async function raSignIn() {
+  raMsg(t("ra.wait"));
+  const r = await api.ra_login($("#ra-user").value, $("#ra-pass").value);
+  $("#ra-pass").value = "";
+  if (!r.ok) { raMsg(t(r.code, { detail: r.detail || "" }), true); return; }
+  raMsg("");
+  raRender(r.user);
+  toast(t("ra.done", { user: r.user }));
+  closeRa();
+}
+
+async function raSignOut() {
+  await api.ra_logout();
+  raRender("");
+  raMsg("");
+}
+
 async function openStorage() {
   $("#storage-modal").hidden = false;
   await storagePoll(true);
@@ -820,6 +870,11 @@ function wireStatic() {
   $("#storage-change").onclick = guard(storageChange);
   $("#storage-reset").onclick = guard(storageReset);
   $("#storage-forget").onclick = guard(storageForget);
+  $("#btn-ra").onclick = () => openRa();
+  $("#ra-close").onclick = () => closeRa();
+  $("#ra-in").onclick = guard(raSignIn);
+  $("#ra-out").onclick = guard(raSignOut);
+  $("#ra-form").onsubmit = (e) => { e.preventDefault(); $("#ra-in").click(); };
   $("#btn-all").onclick = async () => { await api.apply_to_all(S.sheetGame); toast(t("sheet.applied_all")); };
   $("#btn-reset").onclick = async () => { renderSettings(await api.reset_settings(S.sheetGame)); toast(t("sheet.reset_done")); };
   $("#btn-rebuild").onclick = () => { closeSheet(); show("setup"); toast(t("sheet.rebuild_hint")); };
@@ -833,6 +888,7 @@ function wireStatic() {
   document.addEventListener("keydown", (e) => {
     if (!$("#modal").hidden) { if (e.key === "Escape") $("#modal-no").click(); return; }
     if (!$("#storage-modal").hidden) { if (e.key === "Escape") closeStorage(); return; }
+    if (!$("#ra-modal").hidden) { if (e.key === "Escape") closeRa(); return; }
     if (!$("#sheet").hidden) { if (e.key === "Escape" && !listening) closeSheet(); return; }
     if (S.view !== "library" || e.target.matches("input, select")) return;
     const n = $$(".world").length;
@@ -865,6 +921,7 @@ function setLang(lang, save = true) {
   if (S.view === "setup") { renderSetup(); if (S.step === 3) finishBuildTexts(); }
   if (S.sheetGame) openSheet(S.sheetGame);
   renderUpdate();
+  raRender(S.raUser);
 }
 
 /* ------------------------------------------------------------------ hint line
@@ -935,7 +992,7 @@ function pollGamepad() {
       const anyPressed = pad.buttons.some((b) => b && b.pressed) || pad.axes.some((a) => Math.abs(a) > 0.5);
       if (anyPressed && document.hasFocus()) setInput("pad");
       if (document.hasFocus()) {
-        if (!$("#modal").hidden || !$("#storage-modal").hidden) { /* dialogs: mouse and keyboard */ }
+        if (!$("#modal").hidden || !$("#storage-modal").hidden || !$("#ra-modal").hidden) { /* dialogs: mouse and keyboard */ }
         else if (!$("#sheet").hidden) { if (edge("b") && !listening) closeSheet(); }
         else if (S.view === "library") {
           const n = $$(".world").length;

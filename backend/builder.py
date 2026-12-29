@@ -325,6 +325,10 @@ class BuildRunner:
                         pass
             shutil.rmtree(proj, onerror=_force_remove)
         shutil.copytree(tools.app_dir() / "kits" / (chk.kit or game.kit), proj)
+        # Shared libraries the kit builds from (one copy in the app, not one per kit).
+        rc = tools.app_dir() / "kits" / "common" / "rcheevos"
+        if rc.is_dir() and "rcheevos/" in (proj / "CMakeLists.txt").read_text(encoding="utf-8"):
+            shutil.copytree(rc, proj / "rcheevos")
         fw = tools.framework_dir()
         tools.link_dir(fw / "psxrecomp", proj / "psxrecomp")
         tools.link_dir(fw / "recomp-ui", proj / "recomp-ui")
