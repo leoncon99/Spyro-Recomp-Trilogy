@@ -28,6 +28,7 @@
 #include "rc_client.h"
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdarg>
 #include <cstdio>
@@ -310,13 +311,25 @@ void osd(const std::string &text, int ms) {
     g_osd_queue.emplace_back(text, ms);
 }
 
+/* The screen has one message slot. The game shows its own notices right
+ * after start (such as the rewind one), so ours begin a few seconds in, and
+ * each waits until the one before it has gone. */
+using Clock = std::chrono::steady_clock;
+Clock::time_point g_osd_free;      // when the slot is ours again
+
 void osd_flush() {
-    std::deque<std::pair<std::string, int>> todo;
+    const Clock::time_point now = Clock::now();
+    if (g_osd_free == Clock::time_point()) g_osd_free = now + std::chrono::seconds(4);
+    if (now < g_osd_free) return;
+    std::pair<std::string, int> next;
     {
         std::lock_guard<std::mutex> lock(g_osd_mutex);
-        todo.swap(g_osd_queue);
+        if (g_osd_queue.empty()) return;
+        next = g_osd_queue.front();
+        g_osd_queue.pop_front();
     }
-    for (const auto &m : todo) host_osd_push(m.first.c_str(), m.second);
+    host_osd_push(next.first.c_str(), next.second);
+    g_osd_free = now + std::chrono::milliseconds(next.second + 300);
 }
 
 const char *why(int result, const char *error_message) {
