@@ -157,8 +157,9 @@ class Api:
         p = self.get_prefs()
         if not p.get("ra_token"):
             return {}
-        pressing = (builder.load_installed().get(g.id) or {}).get("pressing") or ""
-        version = next((v for v in g.versions if (v.kit or "") == pressing), None)
+        # The install records the pressing's kit folder ("spyro1", "spyro3-ntsc-v10").
+        pressing = (builder.load_installed().get(g.id) or {}).get("pressing") or g.kit
+        version = next((v for v in g.versions if (v.kit or g.kit) == pressing), None)
         if version is None or not version.ra_hash:
             return {}
         return {"PSX_SPYRO_RA_USER": p.get("ra_user") or "", "PSX_SPYRO_RA_TOKEN": p["ra_token"],
