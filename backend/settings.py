@@ -85,8 +85,8 @@ SCHEMA += [
     {"id": "draw_distance", "section": "@mod", "mod": ("spyro.draw-distance", "draw-distance"),
      "games": ("spyro1", "spyro2", "spyro3"), "kind": "bool", "default": False,
      "label": "Greater draw distance", "group": "graphics",
-     "help": "Objects such as gems and enemies, and in Spyro 1 also the textured, detailed scenery, "
-             "reach further into the distance. Off keeps the original distances."},
+     "help": "Objects such as gems and enemies reach further into the distance. "
+             "Off keeps the original distances."},
     # Higher frame rate (kits/common/spyro_fps.c): research build, Spyro 1 PAL.
     {"id": "high_fps", "section": "@mod", "mod": ("spyro.high-fps", "high-fps"),
      "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,

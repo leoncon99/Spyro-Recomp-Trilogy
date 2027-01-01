@@ -80,11 +80,12 @@ endif()
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_widescreen.c"
     PROPERTIES COMPILE_DEFINITIONS "SPYRO_WS_CAMERA_HOOK=0x80039070u;SPYRO_WS_CAMERA_WORD=0x8FBF005Cu;SPYRO_WS_CAMERA_REG=-1;SPYRO_WS_MATRIX_A=0x8007D760;SPYRO_WS_MATRIX_B=0x8007D774;SPYRO_WS_STATE_ADDR=0x8007C0A4u;SPYRO_WS_STATES=0x1FFFu;SPYRO_WS_LEVEL_ADDR=0x8007C23Cu")
 
-# Greater draw distance: the LOD distance in the three world renderers right
-# after its load (s6, s3, s5), and the object cull distance in the three moby
+# Greater draw distance: the object cull distance in the three moby
 # renderers: regular and shiny (t4) and the plain one most objects use (a0).
+# (The level detail stays original: a further LOD distance overflowed the
+# smaller polygon buffer of the dragon scenes.)
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/spyro_drawdist.c"
-    PROPERTIES COMPILE_DEFINITIONS "SPYRO_DD_LOD_HOOKS=0x8002A9ECu,0x8002B254u,0x8002B7ECu;SPYRO_DD_LOD_WORDS=0x3C028007u,0x001291C2u,0x8C330018u;SPYRO_DD_LOD_REGS=22,19,21;SPYRO_DD_MOBY_HOOKS=0x8002424Cu,0x800259F8u,0x80027B7Cu;SPYRO_DD_MOBY_WORDS=0x8FA20010u,0x8FA20010u,0x8FC20010u;SPYRO_DD_MOBY_REGS=12,12,4")
+    PROPERTIES COMPILE_DEFINITIONS "SPYRO_DD_MOBY_HOOKS=0x8002424Cu,0x800259F8u,0x80027B7Cu;SPYRO_DD_MOBY_WORDS=0x8FA20010u,0x8FA20010u,0x8FC20010u;SPYRO_DD_MOBY_REGS=12,12,4")
 
 # Right-stick camera: the shoulder poll (after it zeroed the manual yaw at
 # gp+0xAAC, PAL L2/R2 speed 0x4CD); the recentre timer at gp+0xA1C (0x4B).
