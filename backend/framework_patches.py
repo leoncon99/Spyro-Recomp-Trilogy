@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-20"
+PATCH_LEVEL = "spyro-patches-21"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -1346,6 +1346,14 @@ PATCHES += [
      '''        {"assist.retroachievements", 110},
         {"assist.rewind", 103},        /* Spyro Recomp Trilogy: rewind */'''),
 ]
+
+# Level 21: the draw distance row says what it does now (objects only) and
+# matches its German translation in spyro_menu.cpp.
+PATCHES += [
+    (_PSXPROV, '     "Detailed scenery and objects reach further into the distance. Applies with a quick restart.",',
+     '     "Objects such as gems and enemies reach further into the distance. Applies with a quick restart.",'),
+]
+
 
 def apply(root: Path) -> None:
     """Apply all patches under the framework root (idempotent).

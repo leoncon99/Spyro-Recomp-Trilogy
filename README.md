@@ -61,10 +61,8 @@ All off by default.
   flights. Title screens, storybook pages and cutscenes stay 4:3, so nothing
   odd shows up at their edges. On NTSC the black bars are hidden in 16:9.
 - **Greater draw distance:** objects such as gems and enemies are drawn twice
-  as far away. In Spyro 1 the textured, detailed scenery also reaches four
-  times as far; Spyro 2 and 3 keep their original level detail, because their
-  level renderer fades out and drops scenery beyond a fixed depth. Only
-  drawing changes: objects behave as in the original.
+  as far away. The level detail stays as in the original. Only drawing
+  changes: objects behave as in the original.
 - **Right-stick camera** (all games and versions): the right stick turns the
   camera around Spyro, pushing it up tilts the camera to look down on him,
   and pressing it in (R3) swings it back behind him at once. The shoulder

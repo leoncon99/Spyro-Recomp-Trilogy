@@ -5,11 +5,12 @@
  * the registers the game's renderers have just loaded them into, so turning
  * it off takes effect on the next frame and save states stay as they are.
  *
- * Level detail: the world renderers read the environment's LOD distance
- * (high-poly textured sectors nearer than it, low-poly coloured ones beyond).
- * Each reader is hooked right after its load and the register is scaled, so
- * the detailed world reaches further out. All readers use the same factor,
- * so the blend band between the two stays consistent.
+ * Level detail (optional, SPYRO_DD_LOD_HOOKS; no kit sets it now): the world
+ * renderers read the environment's LOD distance (high-poly textured sectors
+ * nearer than it, low-poly coloured ones beyond); each reader can be hooked
+ * right after its load and the register scaled. Spyro 1 used it until the
+ * dragon scenes, which draw into a smaller polygon buffer, overflowed it
+ * (corrupt GPU commands, crash). Every kit now scales objects only.
  *
  * Objects: the moby renderers (regular, shiny and the plain one most objects
  * such as gems and enemies go through) build each object's cull distance
@@ -18,7 +19,7 @@
  * changes: what an object does is decided by its own update distance,
  * which the mod leaves alone.
  *
- * Spyro 2 and 3: objects only. Their level renderer draws near regions with
+ * Spyro 2 and 3 never scaled the level detail either: their level renderer draws near regions with
  * a renderer that fades its polygons out and drops them at a fixed depth, so
  * moving the near/far switch further out makes distant scenery disappear.
  * The level detail there stays as the game made it; the object draw distance

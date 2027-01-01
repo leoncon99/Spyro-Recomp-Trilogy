@@ -85,8 +85,8 @@ SCHEMA += [
     {"id": "draw_distance", "section": "@mod", "mod": ("spyro.draw-distance", "draw-distance"),
      "games": ("spyro1", "spyro2", "spyro3"), "kind": "bool", "default": False,
      "label": "Greater draw distance", "group": "graphics",
-     "help": "Objects such as gems and enemies, and in Spyro 1 also the textured, detailed scenery, "
-             "reach further into the distance. Off keeps the original distances."},
+     "help": "Objects such as gems and enemies reach further into the distance. "
+             "Off keeps the original distances."},
     # Right-stick camera (kits/common/spyro_camera.c): on where the kit ships it.
     # Its sub-settings are options of the same mod feature ("@modopt", stored
     # in the feature's values in mods/state.toml) and show under it while on.
