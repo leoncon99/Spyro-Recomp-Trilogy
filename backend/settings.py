@@ -87,6 +87,15 @@ SCHEMA += [
      "label": "Greater draw distance", "group": "graphics",
      "help": "Objects such as gems and enemies, and in Spyro 1 also the textured, detailed scenery, "
              "reach further into the distance. Off keeps the original distances."},
+    # PSXRecomp's own frame interpolation (built-in mod, OpenGL): pictures
+    # between the game's frames, the game itself keeps its speed.
+    {"id": "frame_interpolation", "section": "@mod",
+     "mod": ("psx.presentation.frame-interpolation", "frame-interpolation"),
+     "games": ("spyro1", "spyro2", "spyro3"), "kind": "bool", "default": False,
+     "label": "Frame interpolation", "group": "graphics",
+     "help": "Shows extra pictures between the game's frames, so movement looks smoother. The game keeps its "
+             "speed. Can add a little delay and small image errors at edges. Works best on high refresh "
+             "displays. Off during movies."},
     # Right-stick camera (kits/common/spyro_camera.c): on where the kit ships it.
     # Its sub-settings are options of the same mod feature ("@modopt", stored
     # in the feature's values in mods/state.toml) and show under it while on.
@@ -134,7 +143,7 @@ SCHEMA += [
 # The app and the in-game menu (framework patch level 15) list the settings in
 # the same groups and order.
 _ORDER = ["fullscreen", "vsync", "show_fps",
-          "internal_resolution", "widescreen", "draw_distance", "crop_borders", "texture_filtering", "smoothing",
+          "internal_resolution", "widescreen", "draw_distance", "frame_interpolation", "crop_borders", "texture_filtering", "smoothing",
           "antialiasing_mode", "dithering", "pgxp",
           "crt_filter", "scanlines",
           "volume",

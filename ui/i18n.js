@@ -292,6 +292,8 @@ const STRINGS = {
     "set.widescreen.help": "Zeigt links und rechts mehr von der Welt. Nur Titelbildschirm, Buch-Seiten und Zwischensequenzen bleiben 4:3. In 16:9 sind die schwarzen NTSC-Ränder ausgeblendet. Aus lässt das originale 4:3-Bild.",
     "set.draw_distance": "Größere Sichtweite",
     "set.draw_distance.help": "Objekte wie Edelsteine und Gegner, in Spyro 1 auch die texturierte, detaillierte Landschaft, reichen weiter in die Ferne. Aus lässt die originalen Entfernungen.",
+    "set.frame_interpolation": "Zwischenbilder",
+    "set.frame_interpolation.help": "Zeigt zusätzliche Bilder zwischen den Bildern des Spiels, damit Bewegungen flüssiger wirken. Das Spiel behält sein Tempo. Kann etwas Verzögerung und kleine Bildfehler an Kanten bringen. Am besten auf Bildschirmen mit hoher Bildwiederholrate. In Videos aus.",
     "set.hint_idle": "Zeige auf eine Einstellung, um zu sehen, was sie macht.",
     "set.help_aria": "Erklärung zeigen",
     "grp.camera": "Kamera",

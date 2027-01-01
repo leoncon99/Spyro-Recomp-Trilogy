@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PATCH_LEVEL = "spyro-patches-20"
+PATCH_LEVEL = "spyro-patches-21-test"
 
 _RT = "recomp-ui/src/common/backends/imgui/runtime_ui_imgui.cpp"
 
@@ -154,25 +154,11 @@ PATCHES += [
 ]
 
 
-# Level 5: real PAL frame timing. The runtime ran PAL VBlank at exactly
-# 50.00 Hz (677376 CPU cycles); a real PAL PS1 runs 314 lines of 3406 dots at
-# 53.203425 MHz = 680823 CPU cycles (49.75 Hz). SPU and CD-ROM run on the CPU
-# clock, so VBlank was 0.5 % fast against them. Spyro 2 streams cutscene
-# speech into a two-half SPU ring and refills it on a VBlank schedule: the
-# 0.5 % drift made the refills overtake playback after about a minute
-# (rushed or repeated words, then silence). Host pacing follows the same
-# rate. NTSC timing is unchanged.
+# Level 5 (real PAL frame timing, 49.75 Hz) and level 14 (real NTSC, 59.82 Hz)
+# are in PSXRecomp itself since its video-timing rework (psx_video_timing.h,
+# host pacing in main.cpp): Spyro 2's cutscene speech no longer drifts.
 _VT = "psxrecomp/runtime/include/psx_video_timing.h"
 _MAIN = "psxrecomp/runtime/src/main.cpp"
-PATCHES += [
-    (_VT, '#define PSX_VBLANK_CYCLES_PAL    677376u  /* 33.8688 MHz / 50 Hz */',
-     '#define PSX_VBLANK_CYCLES_PAL    680823u  /* real PAL: 314 x 3406 dots @ 53.203425 MHz = 49.75 Hz */'),
-    (_MAIN, '    return psx_video_timing_is_pal() ? 50.0 : 1000.0 / PSX_FRAME_PERIOD_MS;',
-     '    return psx_video_timing_is_pal() ? 33868800.0 / PSX_VBLANK_CYCLES_PAL\n'
-     '                                     : 1000.0 / PSX_FRAME_PERIOD_MS;'),
-    (_MAIN, '        ? 1000.0 / 50.0\n        : PSX_FRAME_PERIOD_MS;',
-     '        ? 1000.0 * PSX_VBLANK_CYCLES_PAL / 33868800.0\n        : PSX_FRAME_PERIOD_MS;'),
-]
 
 # Level 6: the in-game menu's look rows (internal resolution, PGXP, CRT filter,
 # scanlines, smoothing, texture filtering) still pointed at the built-in
@@ -618,19 +604,6 @@ static void spyro_keep_volume(int percent) {
     } catch (...) {
     }
 }'''),
-]
-
-# Level 14: real NTSC frame timing, the same fix as level 5 for PAL. The
-# runtime ran NTSC VBlank at exactly 60.00 Hz (564480 CPU cycles); a real
-# NTSC PS1 runs 263 lines of 3413 dots at 53.693175 MHz = 566204 CPU cycles
-# (59.82 Hz). VBlank was 0.3 % fast against SPU and CD-ROM, so Spyro 2's
-# cutscene speech drifted out of its ring later than on PAL (about when Ripto
-# starts talking in the opening). Host pacing follows the same rate.
-PATCHES += [
-    (_VT, '#define PSX_VBLANK_CYCLES_NTSC   564480u  /* 33.8688 MHz / 60 Hz */',
-     '#define PSX_VBLANK_CYCLES_NTSC   566204u  /* real NTSC: 263 x 3413 dots @ 53.693175 MHz = 59.82 Hz */'),
-    (_MAIN, 'static constexpr double PSX_FRAME_PERIOD_MS = 1000.0 / 59.94;',
-     'static constexpr double PSX_FRAME_PERIOD_MS = 1000.0 * 566204.0 / 33868800.0;  /* real NTSC, 59.82 Hz */'),
 ]
 
 # Level 15: the in-game menu offers the same settings as the app, in the same
@@ -1347,6 +1320,25 @@ PATCHES += [
         {"assist.rewind", 103},        /* Spyro Recomp Trilogy: rewind */'''),
 ]
 
+# TEST BUILD (branch frame-interpolation): PSXRecomp rebuilt its save-state
+# menu on recomp-ui's shared browser, so the old painter hooks our
+# spyro_savestate_ui.cpp calls are gone. Until the port, they do nothing and
+# the framework's own F7 menu shows (no second-press confirmation).
+PATCHES += [
+    ("psxrecomp/runtime/src/psx_savestate_menu.c", "static int (*s_submit)(int slot, int save);",
+     """static int (*s_submit)(int slot, int save);
+/* Spyro Recomp Trilogy test build: the old painter API, not wired up yet. */
+void psx_savestate_menu_set_painter(PsxSavestateMenuPainter painter) { (void)painter; }
+void psx_savestate_menu_set_confirm_load(int slot) { (void)slot; }
+int  psx_savestate_menu_confirm_load(void) { return -1; }"""),
+]
+
+# TEST BUILD: patches that do not fit the new framework yet are skipped
+# instead of stopping the build. Remove with the full port.
+SKIP_UNFITTING = True
+SKIPPED: list[str] = []
+
+
 def apply(root: Path) -> None:
     """Apply all patches under the framework root (idempotent).
 
@@ -1377,6 +1369,9 @@ def apply(root: Path) -> None:
             if applied(i):
                 continue
             fits = [o for o in olds if text.count(o) == 1]
+            if not fits and SKIP_UNFITTING:
+                SKIPPED.append(f"{rel}: {olds[0][:60]!r}")
+                continue
             if not fits:
                 raise RuntimeError(f"Framework patch does not fit {rel}: {olds[0][:60]!r}")
             text = text.replace(fits[0], new)

@@ -72,18 +72,45 @@ EDITIONS_BY_ID = {e.id: e for e in EDITIONS}
 # Framework sources, pinned. Downloaded once as GitHub source archives into
 # the data folder; nothing of the games is ever downloaded.
 FRAMEWORK = {
-    "psxrecomp": ("mstan/psxrecomp", "d880ed91fc31f834769d7f5bf4b3b4b55df7c013", "psxrecomp"),
-    "recomp-ui": ("RetroPortingToolKit/recomp-ui", "544c5c3a593951616d91e779c2fca62dcf683f80", "recomp-ui"),
+    "psxrecomp": ("mstan/psxrecomp", "d11a2fbf156f51f8ad07e1068b96d2a13c8e51ed",
+        "psxrecomp"),
+    "recomp-ui": ("RetroPortingToolKit/recomp-ui", "478b510a4201a8f5dde3f8ef3305ba20b4c67274",
+        "recomp-ui"),
     "recomp-net": ("RetroPortingToolKit/recomp-net", "c28e2391e2f2cb639c08b2ff24bb030248b8cd4f",
-                   "psxrecomp/lib/recomp-net"),
+        "psxrecomp/lib/recomp-net"),
     "rbengine": ("RetroPortingToolKit/rbengine", "28a2a472986a7d692d0378a22e756b0936413507",
-                 "psxrecomp/lib/retcomm-rbengine"),
+        "psxrecomp/lib/retcomm-rbengine"),
+    "mips-recomp-core": ("mstan/mips-recomp-core", "ba7c9c123b3948b12f5e5d495f023c876bc07556",
+        "psxrecomp/external/shared-cores/mips-recomp-core"),
+    "recomp-audio-core": ("mstan/recomp-audio-core", "3d8ede867da24be912cc88a94456a81127941993",
+        "psxrecomp/external/shared-cores/recomp-audio-core"),
+    "recomp-compression-core": ("RetroPortingToolKit/recomp-compression-core", "a2e3361ba196185517fcb556746397d4e22e6850",
+        "psxrecomp/external/shared-cores/recomp-compression-core"),
+    "recomp-diagnostics-core": ("mstan/recomp-diagnostics-core", "7ffe0fb430004d3e25e84440cc2198543b3842cf",
+        "psxrecomp/external/shared-cores/recomp-diagnostics-core"),
+    "recomp-image-core": ("mstan/recomp-image-core", "2839aad274f2a1ff68d267f5a64888f485193859",
+        "psxrecomp/external/shared-cores/recomp-image-core"),
+    "recomp-input-core": ("mstan/recomp-input-core", "9eb46f920365d14f544c28b653cfe07e21687670",
+        "psxrecomp/external/shared-cores/recomp-input-core"),
+    "recomp-mod-core": ("mstan/recomp-mod-core", "7bf874d692243bba04edba9c277bb6b28153a5d8",
+        "psxrecomp/external/shared-cores/recomp-mod-core"),
+    "recomp-persistence-core": ("mstan/recomp-persistence-core", "6d5d4a17284a1871087d6c06575c505b8de29ba2",
+        "psxrecomp/external/shared-cores/recomp-persistence-core"),
+    "recomp-platform-core": ("RetroPortingToolKit/recomp-platform-core", "9779810bb0067fed1e8f7740594d3849d4dd6397",
+        "psxrecomp/external/shared-cores/recomp-platform-core"),
+    "recomp-presentation-core": ("mstan/recomp-presentation-core", "8cead9fc2feed3c2d899fd149a6edaf3ccdf766b",
+        "psxrecomp/external/shared-cores/recomp-presentation-core"),
+    "recomp-vulkan-core": ("RetroPortingToolKit/recomp-vulkan-core", "cf721ebdf06403727f450f3a4741357d824f9df2",
+        "psxrecomp/external/shared-cores/recomp-vulkan-core"),
 }
-FRAMEWORK_STAMP = "-".join(v[1][:8] for v in FRAMEWORK.values())
+# psxrecomp pins every other part (its submodules) except recomp-ui, so the
+# two commits name the whole framework; a short folder name keeps Windows
+# paths short.
+FRAMEWORK_STAMP = FRAMEWORK["psxrecomp"][1][:8] + "-" + FRAMEWORK["recomp-ui"][1][:8]
 
 # Bump when the game-side files (kits/, framework patches) change, so the app
 # offers to rebuild games built with an older state.
-KIT_STAMP = "55"
+KIT_STAMP = "56"
 
 # Python used to run the framework's build tools on Windows. The NuGet package
 # is the official python.org build in a normal (non-embedded) layout, so
@@ -108,10 +135,21 @@ class Dep:
 
 
 FRAMEWORK_SHA256 = {
-    "psxrecomp": "2bb21e9d4c22e59284d94ca2680cc9149d8cd81c02e246e33bba9b4978b2e650",
-    "recomp-ui": "84882dabd925cc995f43e84c00118bf9098bfefe72a787c03fa684d1e4e10895",
+    "psxrecomp": "5cc91d20416d74594f06821c893973c23bf11e3a2986d9bc956e297f56eb7648",
+    "recomp-ui": "7faac7f2cc8ab41c286ac66bc0b2cb9a43900b24a56d90edd51d916151060044",
     "recomp-net": "4e79a951da231fc3216613dc201f7659cd2f7ba970a41c49360df253c5d73837",
     "rbengine": "d15734e40d71fa8e0d81e179e121eb9086c49fb2ce57d9e68695dd320c51f20f",
+    "mips-recomp-core": "4fa41f6976c8aec55f4146cbf672d004363c2c81b7a2514d76580c7bbceec42e",
+    "recomp-audio-core": "90e51a4a42eef07be0bf906434e9a7759eec5f7e0699856ea393dd72e39f2a0e",
+    "recomp-compression-core": "77f0b9b09df96e74aa551f5652a89bbc823f7ab5c397887ea31c0666cb2a30ad",
+    "recomp-diagnostics-core": "381ca421587204e56e09a8286a85637996ef64a76f09c8b373525b256fd85f06",
+    "recomp-image-core": "12efd327186d9c56427c8014d511fbc9bb6ef9f75edd1bdef856ee20d0ece21c",
+    "recomp-input-core": "1fc8e88de3a032bd0465bb7a529be2be16926b2685177e81bfcf03c2b0bfe125",
+    "recomp-mod-core": "fd4de12ab6ba36b6f7b8e2be65becc8d8b0a0dda2dbe01e43a1cc18c7c0e0095",
+    "recomp-persistence-core": "021985de7eab361cec1f2923b2fdd42f86ead71d76075cdb06d4cbdc26a9c817",
+    "recomp-platform-core": "5c27884eccab105076b3dbe9fae5bb9d4117eb8340113862085ac2360f05e864",
+    "recomp-presentation-core": "7055cf38ed98072841cb614b47d189c96257bce46140ec59b34e5a390058a0e4",
+    "recomp-vulkan-core": "830029502c191631899bcf31ff392849f3d6773f53e1eb309ff0548b48057eeb",
 }
 
 DEPS: dict[str, Dep] = {
@@ -136,6 +174,8 @@ DEPS: dict[str, Dep] = {
                        "923f3382a47a2af185c3240c954cf004428b237bd7317413a95146d01eb4b94b",
                        "https://codeload.github.com/webmproject/libwebp/tar.gz/"
                        "4fa21912338357f89e4fd51cf2368325b59e9bd9"),
+    "psx_lz4": Dep("lz4-1.10.0.tar.gz", "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b",
+                   "https://codeload.github.com/lz4/lz4/tar.gz/refs/tags/v1.10.0"),
 }
 # The overlay toolchain PSXRecomp bundles with each game (an interpreter and
 # TinyCC for translating level code while playing). PSXRecomp would download
@@ -173,4 +213,4 @@ OVERLAY_TOOLCHAIN = {
 for _name, (_repo, _sha, _rel) in FRAMEWORK.items():
     DEPS["framework:" + _name] = Dep(f"{_name}-{_sha}.zip", FRAMEWORK_SHA256[_name],
                                      f"https://codeload.github.com/{_repo}/zip/{_sha}")
-THIRD_PARTY = ("SDL3", "psx_zlib", "psx_openxr_sdk", "psx_libwebp")
+THIRD_PARTY = ("SDL3", "psx_zlib", "psx_openxr_sdk", "psx_libwebp", "psx_lz4")
