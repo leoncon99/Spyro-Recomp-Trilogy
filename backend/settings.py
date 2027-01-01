@@ -87,6 +87,12 @@ SCHEMA += [
      "label": "Greater draw distance", "group": "graphics",
      "help": "Objects such as gems and enemies, and in Spyro 1 also the textured, detailed scenery, "
              "reach further into the distance. Off keeps the original distances."},
+    # Higher frame rate (kits/common/spyro_fps.c): research build, Spyro 1 PAL.
+    {"id": "high_fps", "section": "@mod", "mod": ("spyro.high-fps", "high-fps"),
+     "games": ("spyro1",), "regions": ("PAL",), "kind": "bool", "default": False,
+     "label": "Higher frame rate (experimental)", "group": "graphics",
+     "help": "The game draws up to 50 pictures per second instead of 25 (60 instead of 30 on NTSC). "
+             "The game keeps its speed. Experimental: some things may still move too fast."},
     # Right-stick camera (kits/common/spyro_camera.c): on where the kit ships it.
     # Its sub-settings are options of the same mod feature ("@modopt", stored
     # in the feature's values in mods/state.toml) and show under it while on.
@@ -134,7 +140,7 @@ SCHEMA += [
 # The app and the in-game menu (framework patch level 15) list the settings in
 # the same groups and order.
 _ORDER = ["fullscreen", "vsync", "show_fps",
-          "internal_resolution", "widescreen", "draw_distance", "crop_borders", "texture_filtering", "smoothing",
+          "internal_resolution", "widescreen", "draw_distance", "high_fps", "crop_borders", "texture_filtering", "smoothing",
           "antialiasing_mode", "dithering", "pgxp",
           "crt_filter", "scanlines",
           "volume",

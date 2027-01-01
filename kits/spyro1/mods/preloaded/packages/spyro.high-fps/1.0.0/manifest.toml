@@ -1,0 +1,23 @@
+format_version = 5
+id = "spyro.high-fps"
+version = "1.0.0"
+name = "Higher frame rate"
+author = "Spyro Recomp Trilogy"
+description = "The game runs at up to 60 fps (NTSC) or 50 fps (PAL) instead of 30 or 25."
+resolver = "declarative"
+# Only frame pacing changes, so save states stay in the normal slots.
+save_compatibility = "shared"
+
+[[target]]
+game_id = "*"
+
+[[feature]]
+id = "high-fps"
+name = "Higher frame rate"
+description = "Up to 60 fps on NTSC and 50 fps on PAL instead of 30 or 25. Off keeps the original frame rate."
+group = "Enhancements"
+default_enabled = false
+
+[[plugin]]
+feature = "high-fps"
+id = "spyro.high-fps"
